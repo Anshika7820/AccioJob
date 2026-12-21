@@ -1,0 +1,25 @@
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+export const env = {
+  port: Number(process.env.PORT || 4000),
+  nodeEnv: process.env.NODE_ENV || 'development',
+  jwtSecret: process.env.JWT_SECRET || 'krikbuzz-dev-secret-change-in-production',
+  mongoUri: (process.env.MONGO_URI || '').trim(),
+  redisUrl: (process.env.REDIS_URL || '').trim(),
+  adminEmail: (process.env.ADMIN_EMAIL || 'admin@krikbuzz.live').toLowerCase(),
+  adminPassword: process.env.ADMIN_PASSWORD || 'Admin@123',
+  adminName: process.env.ADMIN_NAME || 'Match Admin',
+  simulatorIntervalMs: Math.min(Number(process.env.SIMULATOR_INTERVAL_MS || 2500), 2900),
+  llmProvider: (process.env.LLM_PROVIDER || '').toLowerCase(),
+  llmModel: (process.env.LLM_MODEL || '').trim(),
+  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
+  groqApiKey: (process.env.GROQ_API_KEY || '').trim(),
+  openrouterApiKey: (process.env.OPENROUTER_API_KEY || '').trim(),
+  openaiApiKey: (process.env.OPENAI_API_KEY || '').trim(),
+};
