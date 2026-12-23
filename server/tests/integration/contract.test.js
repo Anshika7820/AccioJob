@@ -316,3 +316,35 @@ test('M3: 50 concurrent WebSocket clients receive ball within 1s and reconnect r
     sinceSeq + 4,
   ]);
 });
+
+test('G2: Innings completion generates AI innings summary with 3 highlights', async () => {
+  const ws = await openWs('/ws?matchId=demo');
+  const summaryPromise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out waiting for innings_summary')), 5000);
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString());
+      if (msg.type === 'innings_summary' && msg.innings === 1) {
+        clearTimeout(timer);
+        resolve(msg);
+      }
+    });
+  });
+
+  // Bowl wickets until 10 wickets fall in innings 1 to end innings 1 deterministically
+  let detail = await jsonReq('/api/matches/demo');
+  while (detail.data.scorecard.currentInnings === 1 && detail.data.scorecard.innings1.wickets < 10) {
+    await jsonReq('/api/matches/demo/simulate', {
+      method: 'POST',
+      token: adminToken,
+      body: { runs: 0, extraType: 'none', isWicket: true, wicketType: 'bowled' },
+    });
+    detail = await jsonReq('/api/matches/demo');
+  }
+
+  const summaryEvent = await summaryPromise;
+  ws.close();
+
+  assert.equal(summaryEvent.innings, 1);
+  assert.ok(typeof summaryEvent.summary === 'string' && summaryEvent.summary.length > 10);
+  assert.equal(summaryEvent.highlights.length, 3);
+});

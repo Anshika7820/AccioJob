@@ -119,6 +119,27 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
           </button>
         </form>
 
+        {mode === 'login' && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: '8px 10px',
+              borderRadius: 10,
+              background: 'var(--surface-2)',
+              fontSize: '0.75rem',
+              color: 'var(--text-muted)',
+              lineHeight: 1.5,
+            }}
+          >
+            <div>
+              <strong>Test Fan:</strong> fan@krikbuzz.live / Fan@123
+            </div>
+            <div>
+              <strong>Test Admin:</strong> admin@krikbuzz.live / Admin@123
+            </div>
+          </div>
+        )}
+
         <div style={{ marginTop: 12, textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
           {mode === 'signup' ? (
             <>

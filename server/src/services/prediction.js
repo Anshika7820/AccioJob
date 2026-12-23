@@ -33,15 +33,15 @@ export async function placePrediction({ matchId, user, innings, over, bucket }) 
     );
   }
 
-  const innNum = Number(innings);
-  const overNum = Number(over);
-  if (![1, 2].includes(innNum)) {
-    throw new PredictionError('innings must be 1 or 2', 400);
-  }
-
   const match = await Match.findOne({ matchId });
   if (!match) {
     throw new PredictionError(`Match "${matchId}" not found`, 404);
+  }
+
+  const innNum = innings === undefined || innings === null ? match.currentInnings : Number(innings);
+  const overNum = Number(over);
+  if (![1, 2].includes(innNum)) {
+    throw new PredictionError('innings must be 1 or 2', 400);
   }
 
   if (!Number.isInteger(overNum) || overNum < 1 || overNum > match.oversLimit) {

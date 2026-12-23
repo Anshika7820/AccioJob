@@ -6,7 +6,7 @@ import { computeScorecard } from '../services/scorecard.js';
 import { Ball } from '../models/Ball.js';
 
 export async function seedInitialData(matchEngine = null) {
-  // 1. Seed admin user
+  // 1. Seed admin & demo fan users
   const existingAdmin = await User.findOne({ email: env.adminEmail });
   if (!existingAdmin) {
     const passwordHash = await bcrypt.hash(env.adminPassword, 10);
@@ -17,6 +17,18 @@ export async function seedInitialData(matchEngine = null) {
       role: 'admin',
     });
     console.log(`[seed] Admin user created: ${env.adminEmail}`);
+  }
+
+  const existingFan = await User.findOne({ email: env.fanEmail });
+  if (!existingFan) {
+    const passwordHash = await bcrypt.hash(env.fanPassword, 10);
+    await User.create({
+      email: env.fanEmail,
+      passwordHash,
+      name: env.fanName,
+      role: 'fan',
+    });
+    console.log(`[seed] Demo fan user created: ${env.fanEmail}`);
   }
 
   // 2. Seed always-live 'demo' match
