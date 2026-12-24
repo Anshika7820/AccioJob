@@ -24,13 +24,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.pathname.startsWith('/ws')) return;
 
-  // Network-first for API match snapshots so offline mode still serves last cached scorecard
+  // Network-first for API match snapshots (same-origin or Render backend)
   if (url.pathname.startsWith('/api/matches')) {
     event.respondWith(
       fetch(request)
         .then((resp) => {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          if (resp && resp.ok) {
+            const copy = resp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return resp;
         })
         .catch(() => caches.match(request))
@@ -38,7 +40,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   // Stale-while-revalidate / cache fallback for app shell & static assets
   event.respondWith(

@@ -10,6 +10,7 @@ export const env = {
   port: Number(process.env.PORT || 4000),
   nodeEnv: process.env.NODE_ENV || 'development',
   jwtSecret: process.env.JWT_SECRET || 'krikbuzz-dev-secret-change-in-production',
+  corsOrigin: (process.env.CORS_ORIGIN || '*').trim(),
   mongoUri: (process.env.MONGO_URI || '').trim(),
   redisUrl: (process.env.REDIS_URL || '').trim(),
   adminEmail: (process.env.ADMIN_EMAIL || 'admin@krikbuzz.live').toLowerCase(),

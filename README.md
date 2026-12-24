@@ -15,8 +15,8 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for system diagrams, data models, AI gu
 
 ### Local Development
 ```bash
-npm --prefix server install
-npm --prefix client install
+npm --prefix backend install
+npm --prefix frontend install
 cp .env.example .env
 npm run dev
 ```
@@ -28,7 +28,30 @@ npm run dev
 npm run build
 npm start
 ```
-When `client/dist` exists, Express serves the built PWA directly on `PORT` (`4000`), ready to open in an incognito window.
+When `frontend/dist` exists, Express serves the built PWA directly on `PORT` (`4000`), ready to open in an incognito window.
+
+### Cloud Deployment (Render Backend + Vercel Frontend)
+
+#### 1. Deploy Backend on Render (`backend/`)
+- A ready-to-use Blueprint is provided in [render.yaml](./render.yaml) (or create a **Web Service** in Render):
+  - **Root Directory**: `backend`
+  - **Build Command**: `npm install`
+  - **Start Command**: `npm start`
+  - **Health Check Path**: `/api/health`
+- Set environment variables on Render (see `backend/.env.example`):
+  - `MONGO_URI`: Your MongoDB Atlas connection string
+  - `JWT_SECRET`: Strong random secret
+  - `CORS_ORIGIN`: Your deployed Vercel URL (e.g. `https://krikbuzz-live.vercel.app`)
+  - `GEMINI_API_KEY` *(optional)* / `REDIS_URL` *(optional)*
+
+#### 2. Deploy Frontend on Vercel (`frontend/`)
+- Import the repository in Vercel and set:
+  - **Root Directory**: `frontend`
+  - **Framework Preset**: `Vite` (`frontend/vercel.json` handles SPA rewrites & PWA headers)
+  - **Build Command**: `npm run build`
+  - **Output Directory**: `dist`
+- Set environment variable on Vercel (see `frontend/.env.example`):
+  - `VITE_API_URL`: Your Render backend URL (e.g. `https://krikbuzz-backend.onrender.com`) — WebSocket URL (`wss://...`) is derived automatically.
 
 ### Docker (2 API/WS Instances + MongoDB + Redis)
 ```bash
@@ -76,18 +99,18 @@ You can also register new fan accounts at any time via **Sign In → Create Fan 
 
 | ID | Requirement | Status | Implementation |
 | :--- | :--- | :--- | :--- |
-| **M1** | Auth & server-enforced roles (`fan`, `admin`) | Done | `server/src/routes/auth.js`, `server/src/middleware/auth.js` |
-| **M2** | Sequenced live feed (`seq`), legal-ball overs, runs, wickets, RR | Done | `server/src/services/scorecard.js`, `server/src/services/matchEngine.js` |
-| **M3** | WebSocket `<1s` fan-out & gap-free `since=<seq>` reconnect replay | Done | `server/src/services/wsHub.js`, `client/src/services/wsClient.js` |
-| **M4** | Over predictions (`0-5`, `6-10`, `11+`), lock on start, 1/over, 10/3/0 scoring, leaderboard | Done | `server/src/services/prediction.js`, `server/src/routes/predictions.js` |
-| **M5** | Realtime fan chat, 5 msgs / 10s rate limit (`429`), AI moderation (`422`) | Done | `server/src/routes/chat.js`, `server/src/middleware/rateLimit.js` |
-| **M6** | Non-blocking 1-line ball commentary + grounded "Ask the Match" with refusal guardrails | Done | `server/src/services/ai.js`, `server/src/routes/ask.js` |
-| **M7** | Responsive mobile-first UI, loading/empty/error states, keyboard & ARIA | Done | `client/src/App.jsx`, `client/src/index.css` |
-| **G1** | Scale WebSocket hub across 2 instances with Redis Pub/Sub | Done | `server/src/services/pubsub.js`, `docker-compose.yml`, `pubsub.test.js` |
-| **G2** | AI innings summary with 3 highlights when an innings ends | Done | `server/src/services/ai.js`, `server/src/services/matchEngine.js` |
-| **Bonus 1** | Push notifications for wickets | Done | `client/src/App.jsx`, `client/public/sw.js` |
-| **Bonus 2** | Offline PWA scorecard cache + auto-resync on reconnect | Done | `client/public/manifest.webmanifest`, `client/public/sw.js`, `offlineStore.js` |
-| **Bonus 3** | Voice "Ask the Match" (Web Speech API mic + optional speech synthesis) | Done | `client/src/components/AskMatchPanel.jsx` |
+| **M1** | Auth & server-enforced roles (`fan`, `admin`) | Done | `backend/src/routes/auth.js`, `backend/src/middleware/auth.js` |
+| **M2** | Sequenced live feed (`seq`), legal-ball overs, runs, wickets, RR | Done | `backend/src/services/scorecard.js`, `backend/src/services/matchEngine.js` |
+| **M3** | WebSocket `<1s` fan-out & gap-free `since=<seq>` reconnect replay | Done | `backend/src/services/wsHub.js`, `frontend/src/services/wsClient.js` |
+| **M4** | Over predictions (`0-5`, `6-10`, `11+`), lock on start, 1/over, 10/3/0 scoring, leaderboard | Done | `backend/src/services/prediction.js`, `backend/src/routes/predictions.js` |
+| **M5** | Realtime fan chat, 5 msgs / 10s rate limit (`429`), AI moderation (`422`) | Done | `backend/src/routes/chat.js`, `backend/src/middleware/rateLimit.js` |
+| **M6** | Non-blocking 1-line ball commentary + grounded "Ask the Match" with refusal guardrails | Done | `backend/src/services/ai.js`, `backend/src/routes/ask.js` |
+| **M7** | Responsive mobile-first UI, loading/empty/error states, keyboard & ARIA | Done | `frontend/src/App.jsx`, `frontend/src/index.css` |
+| **G1** | Scale WebSocket hub across 2 instances with Redis Pub/Sub | Done | `backend/src/services/pubsub.js`, `docker-compose.yml`, `pubsub.test.js` |
+| **G2** | AI innings summary with 3 highlights when an innings ends | Done | `backend/src/services/ai.js`, `backend/src/services/matchEngine.js` |
+| **Bonus 1** | Push notifications for wickets | Done | `frontend/src/App.jsx`, `frontend/public/sw.js` |
+| **Bonus 2** | Offline PWA scorecard cache + auto-resync on reconnect | Done | `frontend/public/manifest.webmanifest`, `frontend/public/sw.js`, `offlineStore.js` |
+| **Bonus 3** | Voice "Ask the Match" (Web Speech API mic + optional speech synthesis) | Done | `frontend/src/components/AskMatchPanel.jsx` |
 
 ---
 
@@ -111,7 +134,7 @@ You can also register new fan accounts at any time via **Sign In → Create Fan 
 
 ## AI Usage Log
 
-### 1. In-Application AI Features & Guardrails (`server/src/services/ai.js`)
+### 1. In-Application AI Features & Guardrails (`backend/src/services/ai.js`)
 - **Provider Support**: Configurable via `.env` for Gemini (`gemini-2.0-flash`), Groq (`llama-3.1-8b-instant`), OpenRouter, or OpenAI (`gpt-4o-mini`) with a `5.5s` timeout and deterministic grounded fallbacks when no API key is configured.
 - **Ball Commentary (`M6a`)**: Executed asynchronously after the live WebSocket broadcast (`matchEngine.js`) so LLM response time never delays the `< 1s` score update. Prompts contain only the single ball's structured fields.
 - **Ask the Match (`M6b`)**: Grounded against `buildMatchFactSheet(match, cycleBalls)` computed directly from stored MongoDB `Ball` documents. Out-of-scope queries (weather, salaries, career history, schedules) are refused, and LLM replies undergo numeric verification (`isGroundedInFactSheet`) to reject any number not present in the stored match data.

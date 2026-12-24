@@ -103,7 +103,7 @@ sequenceDiagram
 
 | Decision | Trade-off | Upgrade Path at 100k Fans |
 | :--- | :--- | :--- |
-| **Native `ws` + single JSON serialization per room** | Lower memory & framing overhead than Socket.IO; assumes sticky/pub-sub routing across pods. | Scale horizontally behind L4/L7 LB with Redis Pub/Sub (`G1`) and raise OS `ulimit -n`. |
+| **Single-Process WebSocket Memory & Event-Loop Serialization** | Lower memory & framing overhead than Socket.IO; assumes sticky/pub-sub routing across pods. | Scale horizontally behind L4/L7 LB with Redis Pub/Sub (`G1`) and raise OS `ulimit -n`. |
 | **MongoDB replay (`seq > since`)** | Simple, durable source of truth without extra infra for dev/small scale. | **What breaks first on reconnect storm**: 100k simultaneous `Ball.find` queries hit MongoDB. Add a Redis Sorted Set ring-buffer of the last ~200 balls per match for in-memory replay. |
 | **In-memory sliding-window chat rate limiter** | Zero latency and no external Redis dependency for single-node setups. | Move rate-limit counters to Redis (`INCR` + `EXPIRE` / Lua sliding window) so limits apply globally across all API pods. |
 | **MongoDB `bulkWrite` end-of-over prediction scoring** | Fast up to thousands of fans per over. | At 100k predictions/over, offload scoring to a background job queue (BullMQ) and maintain live rankings in a Redis Sorted Set (`ZINCRBY` / `ZREVRANGE`). |

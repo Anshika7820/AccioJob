@@ -16,8 +16,8 @@ function run(name, args) {
   return proc;
 }
 
-run('server', ['--prefix', 'server', 'run', 'dev']);
-run('client', ['--prefix', 'client', 'run', 'dev']);
+run('backend', ['--prefix', 'backend', 'run', 'dev']);
+run('frontend', ['--prefix', 'frontend', 'run', 'dev']);
 
 process.on('SIGINT', () => {
   for (const c of children) {

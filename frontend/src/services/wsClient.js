@@ -13,14 +13,26 @@ export function createMatchSocket({
   let reconnectTimer = null;
   let attempt = 0;
 
-  function buildUrl() {
+  function getWsBaseUrl() {
+    const explicitWs = (import.meta.env.VITE_WS_URL || '').replace(/\/+$/, '');
+    if (explicitWs) return explicitWs;
+
+    const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+    if (apiUrl) {
+      return apiUrl.replace(/^http:\/\//i, 'ws://').replace(/^https:\/\//i, 'wss://');
+    }
+
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${proto}//${window.location.host}`;
+  }
+
+  function buildUrl() {
     const since = getLastSeq();
     const params = new URLSearchParams({ matchId });
     if (typeof since === 'number' && since >= 0) {
       params.set('since', String(since));
     }
-    return `${proto}//${window.location.host}/ws?${params.toString()}`;
+    return `${getWsBaseUrl()}/ws?${params.toString()}`;
   }
 
   function connect() {

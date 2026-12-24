@@ -5,13 +5,13 @@
   "description": "Krikbuzz Live - Real-time cricket match centre with React, Node.js, MongoDB, WebSockets, and AI",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:server": "npm --prefix server run dev",
-    "dev:client": "npm --prefix client run dev",
-    "build": "npm --prefix client run build",
-    "start": "npm --prefix server start",
-    "test": "npm --prefix server test",
-    "test:unit": "npm --prefix server run test:unit",
-    "test:integration": "npm --prefix server run test:integration"
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "test": "npm --prefix backend test",
+    "test:unit": "npm --prefix backend run test:unit",
+    "test:integration": "npm --prefix backend run test:integration"
   },
   "config": {
     "mongodbMemoryServer": {

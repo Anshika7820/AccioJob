@@ -12,7 +12,7 @@ services:
       - "6379:6379"
 
   api-1:
-    build: ./server
+    build: ./backend
     environment:
       PORT: 4001
       MONGO_URI: mongodb://mongo:27017/krikbuzz
@@ -25,7 +25,7 @@ services:
       - redis
 
   api-2:
-    build: ./server
+    build: ./backend
     environment:
       PORT: 4002
       MONGO_URI: mongodb://mongo:27017/krikbuzz

@@ -3,6 +3,7 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { env } from './config/env.js';
 import { createHealthRouter } from './routes/health.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createMatchesRouter } from './routes/matches.js';
@@ -15,7 +16,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export function createApp({ matchEngine, simulator, pubsub }) {
   const app = express();
 
-  app.use(cors());
+  const allowedOrigins =
+    env.corsOrigin === '*'
+      ? true
+      : env.corsOrigin
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean);
+
+  app.use(cors({ origin: allowedOrigins, credentials: true }));
   app.use(express.json({ limit: '256kb' }));
 
   app.use('/api/health', createHealthRouter());
@@ -25,15 +34,15 @@ export function createApp({ matchEngine, simulator, pubsub }) {
   app.use('/api/matches', createChatRouter({ pubsub }));
   app.use('/api/matches', createAskRouter());
 
-  // Serve built React client in production if present
-  const clientDist = path.resolve(__dirname, '../../client/dist');
-  if (fs.existsSync(clientDist)) {
-    app.use(express.static(clientDist));
+  // Serve built React frontend if present (single-port local production mode)
+  const frontendDist = path.resolve(__dirname, '../../frontend/dist');
+  if (fs.existsSync(frontendDist)) {
+    app.use(express.static(frontendDist));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
         return next();
       }
-      return res.sendFile(path.join(clientDist, 'index.html'));
+      return res.sendFile(path.join(frontendDist, 'index.html'));
     });
   }
 
