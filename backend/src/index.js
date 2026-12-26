@@ -76,8 +76,16 @@ const isMain =
   process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 
 if (isMain) {
-  startServer().catch((err) => {
-    console.error('[krikbuzz] Failed to start:', err);
-    process.exit(1);
-  });
+  startServer()
+    .then((srv) => {
+      const shutdown = () => {
+        void srv.stop().finally(() => process.exit(0));
+      };
+      process.once('SIGINT', shutdown);
+      process.once('SIGTERM', shutdown);
+    })
+    .catch((err) => {
+      console.error('[krikbuzz] Failed to start:', err);
+      process.exit(1);
+    });
 }

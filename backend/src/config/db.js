@@ -19,11 +19,16 @@ export async function connectDB({ mongoUri = env.mongoUri, persistent = true } =
   let uri = mongoUri;
   if (!uri) {
     const { MongoMemoryServer } = await import('mongodb-memory-server');
-    const opts = {};
+    const opts = {
+      instance: {
+        launchTimeout: 30000,
+      },
+    };
     if (persistent && env.nodeEnv !== 'test') {
       const dbPath = path.resolve(__dirname, '../../../.data/mongo');
       fs.mkdirSync(dbPath, { recursive: true });
-      opts.instance = { dbPath, storageEngine: 'wiredTiger' };
+      opts.instance.dbPath = dbPath;
+      opts.instance.storageEngine = 'wiredTiger';
     }
     memoryServer = await MongoMemoryServer.create(opts);
     uri = memoryServer.getUri();
