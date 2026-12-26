@@ -343,6 +343,39 @@ function answerFromFactSheetDeterministically(question, factSheet) {
     };
   }
 
+  if (/(last\s*over|previous\s*over|over\s*performance)/i.test(qLower)) {
+    const lo = factSheet.lastCompletedOver;
+    if (!lo) {
+      return {
+        answer: 'No full over has been completed yet in this match.',
+        grounded: true,
+        refused: false,
+      };
+    }
+    return {
+      answer: `Innings ${lo.innings}, Over ${lo.over} yielded ${lo.runs} run${lo.runs === 1 ? '' : 's'} and ${lo.wickets} wicket${lo.wickets === 1 ? '' : 's'} (${lo.deliveries.join(' · ')}).`,
+      grounded: true,
+      refused: false,
+    };
+  }
+
+  if (/(sixes|six\b|fours|four\b|boundaries|boundary)/i.test(qLower)) {
+    const tb = factSheet.totalBoundaries || {
+      fours: factSheet.innings1.fours + factSheet.innings2.fours,
+      sixes: factSheet.innings1.sixes + factSheet.innings2.sixes,
+      total:
+        factSheet.innings1.fours +
+        factSheet.innings1.sixes +
+        factSheet.innings2.fours +
+        factSheet.innings2.sixes,
+    };
+    return {
+      answer: `There have been ${tb.total} total boundaries so far: ${tb.fours} four${tb.fours === 1 ? '' : 's'} and ${tb.sixes} six${tb.sixes === 1 ? '' : 'es'}.`,
+      grounded: true,
+      refused: false,
+    };
+  }
+
   if (/(last\s*ball|recent\s*ball|previous\s*ball|what\s*happened)/i.test(qLower)) {
     const lb = factSheet.lastBall;
     if (!lb) {

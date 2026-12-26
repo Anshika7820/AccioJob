@@ -388,6 +388,34 @@ export function buildMatchFactSheet(match, allCycleBalls) {
     topScorer: sortedByRuns[0] || null,
     leadingWicketTaker:
       sortedByWickets[0] && sortedByWickets[0].wickets > 0 ? sortedByWickets[0] : null,
+    totalBoundaries: {
+      fours: sc.innings1.fours + sc.innings2.fours,
+      sixes: sc.innings1.sixes + sc.innings2.sixes,
+      total:
+        sc.innings1.fours +
+        sc.innings1.sixes +
+        sc.innings2.fours +
+        sc.innings2.sixes,
+    },
+    lastCompletedOver: (() => {
+      const completed = [
+        ...sc.innings1.overSummaries
+          .filter((o) => o.legalBalls >= 6)
+          .map((o) => ({ ...o, innings: 1 })),
+        ...sc.innings2.overSummaries
+          .filter((o) => o.legalBalls >= 6)
+          .map((o) => ({ ...o, innings: 2 })),
+      ];
+      if (completed.length === 0) return null;
+      const last = completed[completed.length - 1];
+      return {
+        innings: last.innings,
+        over: last.over,
+        runs: last.runs,
+        wickets: last.wickets,
+        deliveries: last.balls.map((b) => b.badge),
+      };
+    })(),
     lastBall: lastBall
       ? {
           seq: lastBall.seq,

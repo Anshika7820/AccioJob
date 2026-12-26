@@ -70,6 +70,14 @@ const sampleFactSheet = {
     overs: '1.0',
     economy: 12,
   },
+  totalBoundaries: { fours: 3, sixes: 1, total: 4 },
+  lastCompletedOver: {
+    innings: 1,
+    over: 2,
+    runs: 12,
+    wickets: 1,
+    deliveries: ['1', '0', '4', 'W', '1', '6'],
+  },
   lastBall: {
     seq: 12,
     displayOver: '1.6',
@@ -135,6 +143,22 @@ test('askMatch answers grounded match questions and refuses external/unanswerabl
     factSheet: sampleFactSheet,
   });
   assert.equal(career.refused, true);
+
+  const sixes = await askMatch({
+    question: 'How many sixes have been hit?',
+    factSheet: sampleFactSheet,
+  });
+  assert.equal(sixes.refused, false);
+  assert.match(sixes.answer, /1 six/);
+  assert.match(sixes.answer, /4 total boundaries/);
+
+  const prevOver = await askMatch({
+    question: 'What happened in the previous over?',
+    factSheet: sampleFactSheet,
+  });
+  assert.equal(prevOver.refused, false);
+  assert.match(prevOver.answer, /Over 2/);
+  assert.match(prevOver.answer, /12 runs/);
 });
 
 test('generateInningsSummary returns 3 grounded highlights', async () => {

@@ -4,9 +4,9 @@ import { Mic, MicOff, Sparkles, Volume2, VolumeX } from 'lucide-react';
 const QUICK_QUESTIONS = [
   'Who is the top scorer?',
   'What is the current run rate?',
+  'Total boundaries?',
+  'Last over performance?',
   'How many wickets have fallen?',
-  'What happened on the last ball?',
-  'Who has the most wickets?',
 ];
 
 export function AskMatchPanel({ onAsk, isOffline }) {
