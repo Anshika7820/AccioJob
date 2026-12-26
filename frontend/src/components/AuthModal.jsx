@@ -85,7 +85,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="fan@example.com"
+              placeholder="fan@krikbuzz.live"
             />
           </div>
 
@@ -104,7 +104,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
           </div>
 
           {error && (
-            <div role="alert" style={{ color: '#fca5a5', fontSize: '0.82rem', marginBottom: 10 }}>
+            <div role="alert" style={{ color: 'var(--crimson)', fontSize: '0.82rem', marginBottom: 10 }}>
               {error}
             </div>
           )}
@@ -125,9 +125,10 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
               marginTop: 10,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'var(--surface-2)',
+              background: 'var(--soft-green)',
+              border: '1px solid var(--mint-border)',
               fontSize: '0.75rem',
-              color: 'var(--text-muted)',
+              color: 'var(--forest)',
               lineHeight: 1.5,
             }}
           >
@@ -140,7 +141,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
           </div>
         )}
 
-        <div style={{ marginTop: 12, textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+        <div style={{ marginTop: 12, textAlign: 'center', fontSize: '0.82rem', color: 'var(--muted)' }}>
           {mode === 'signup' ? (
             <>
               Already have an account?{' '}

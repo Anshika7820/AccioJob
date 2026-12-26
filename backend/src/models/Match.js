@@ -41,6 +41,8 @@ const matchSchema = new mongoose.Schema(
       enum: ['upcoming', 'live', 'innings_break', 'completed'],
       default: 'live',
     },
+    isDemoFixture: { type: Boolean, default: false },
+    scheduledTime: { type: String, default: '' },
     currentInnings: { type: Number, default: 1 },
     lastSeq: { type: Number, default: 0 },
     cycle: { type: Number, default: 1 },

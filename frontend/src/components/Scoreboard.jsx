@@ -8,20 +8,21 @@ function getChipClass(badge) {
   return 'ball-chip';
 }
 
-export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables }) {
-  const [expanded, setExpanded] = useState(false);
-  const showTables = showFullTables || expanded;
+export function Scoreboard({ match, scorecard, inningsSummaries, defaultExpanded = false }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   if (!scorecard) {
     return (
-      <section className="scoreboard-hero" aria-label="Live Scoreboard">
-        <div className="empty-state">Loading live scorecard…</div>
+      <section className="scoreboard-card" aria-label="Pulse Scoreboard">
+        <div className="empty-state">Loading live match scorecard…</div>
       </section>
     );
   }
 
   const activeInn =
     scorecard.currentInnings === 2 ? scorecard.innings2 : scorecard.innings1;
+  const otherInn =
+    scorecard.currentInnings === 2 ? scorecard.innings1 : scorecard.innings2;
   const activeBatters = (activeInn?.batters || []).filter((b) =>
     activeInn?.activeBatters?.includes(b.name)
   );
@@ -30,59 +31,75 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
   );
 
   return (
-    <section className="scoreboard-hero" aria-label="Live Scoreboard" aria-live="polite">
+    <section className="scoreboard-card" aria-label="Pulse Scoreboard" aria-live="polite">
       <div className="match-meta-row">
-        <span>
-          <strong>{match?.title || scorecard.title}</strong> · {match?.venue || 'Mumbai'}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="live-badge">
+            <span className="pulse-dot" style={{ width: 7, height: 7, background: '#16a34a' }} />
+            LIVE DEMO
+          </span>
+          <strong>{match?.title || scorecard.title}</strong>
+          <span>· {match?.venue || 'Mumbai'}</span>
         </span>
         <span>
-          {match?.format || 'T10'} · Innings {scorecard.currentInnings} · Cycle #{scorecard.cycle || 1}
+          INNINGS {scorecard.currentInnings} · {scorecard.overs}/{scorecard.oversLimit} Overs · Cycle #{scorecard.cycle || 1}
         </span>
       </div>
 
       <div className="score-main-row">
-        <div className="team-score-big">
-          <span className="team-code">{activeInn?.teamCode || 'IND'}</span>
+        <div className="score-teams">
+          <span className="team-badge">{activeInn?.teamCode || 'IND'}</span>
           <span className="score-digits">
             {scorecard.runs}/{scorecard.wickets}
           </span>
-          <span className="overs-digits">
-            ({scorecard.overs}/{scorecard.oversLimit} ov)
+          <span className="vs-muted">VS</span>
+          <span className="team-badge" style={{ background: '#f1f5f9', color: '#334155' }}>
+            {otherInn?.teamCode || 'AUS'}{' '}
+            {scorecard.currentInnings === 2
+              ? `${scorecard.innings1.runs}/${scorecard.innings1.wickets}`
+              : '—'}
           </span>
         </div>
 
-        <div className="rate-pills">
-          <span className="rate-pill">CRR: {scorecard.runRate?.toFixed?.(2) ?? scorecard.runRate}</span>
-          {scorecard.target !== null && scorecard.target !== undefined && (
-            <>
-              <span className="rate-pill">Target: {scorecard.target}</span>
-              <span className="rate-pill">RRR: {scorecard.requiredRunRate}</span>
-            </>
-          )}
+        <div className="stat-pills-grid">
+          <div className="stat-pill">
+            <div className="stat-pill-label">Run Rate</div>
+            <div className="stat-pill-value">{scorecard.runRate}</div>
+          </div>
+          <div className="stat-pill">
+            <div className="stat-pill-label">Boundaries</div>
+            <div className="stat-pill-value">{scorecard.boundaries ?? 0}</div>
+          </div>
+          <div className="stat-pill">
+            <div className="stat-pill-label">Wickets</div>
+            <div className="stat-pill-value">{scorecard.wickets}</div>
+          </div>
         </div>
       </div>
 
-      {scorecard.resultText && (
+      {scorecard.resultText ? (
         <div
           style={{
-            marginTop: 8,
-            color: scorecard.status === 'completed' ? '#fcd34d' : '#7dd3fc',
-            fontWeight: 600,
-            fontSize: '0.88rem',
+            marginTop: 10,
+            color: 'var(--forest)',
+            fontWeight: 700,
+            fontSize: '0.9rem',
             display: 'flex',
             alignItems: 'center',
             gap: 6,
           }}
         >
-          {scorecard.status === 'completed' && <Trophy size={15} aria-hidden="true" />}
+          {scorecard.status === 'completed' && <Trophy size={16} color="#16a34a" aria-hidden="true" />}
           <span>{scorecard.resultText}</span>
+          {scorecard.target !== null && scorecard.target !== undefined && (
+            <span style={{ color: 'var(--muted)', fontWeight: 600 }}>
+              (Target {scorecard.target} · RRR {scorecard.requiredRunRate})
+            </span>
+          )}
         </div>
-      )}
-
-      {scorecard.currentInnings === 2 && scorecard.innings1 && (
-        <div style={{ marginTop: 6, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-          1st Innings: {scorecard.innings1.teamCode} {scorecard.innings1.runs}/
-          {scorecard.innings1.wickets} ({scorecard.innings1.overs} ov)
+      ) : (
+        <div style={{ marginTop: 8, color: 'var(--primary-hover)', fontWeight: 600, fontSize: '0.86rem' }}>
+          {activeInn?.teamName || 'Batting side'} setting the pace in Innings {scorecard.currentInnings} ({scorecard.overs} ov).
         </div>
       )}
 
@@ -90,7 +107,7 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
         <div className="hud-box">
           <div className="hud-label">At the crease</div>
           {activeBatters.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)' }}>Waiting for batters…</div>
+            <div style={{ color: 'var(--muted)' }}>Waiting for batters…</div>
           ) : (
             activeBatters.map((b, idx) => (
               <div className="hud-row" key={b.name}>
@@ -109,7 +126,7 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
         <div className="hud-box">
           <div className="hud-label">Bowling</div>
           {!currentBowler ? (
-            <div style={{ color: 'var(--text-muted)' }}>Waiting for bowler…</div>
+            <div style={{ color: 'var(--muted)' }}>Waiting for bowler…</div>
           ) : (
             <div className="hud-row">
               <span>{currentBowler.name}</span>
@@ -123,16 +140,19 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
       </div>
 
       {scorecard.recentBalls?.length > 0 && (
-        <div className="recent-balls-strip" aria-label="Recent deliveries">
-          {scorecard.recentBalls.map((rb) => (
-            <span
-              key={rb.seq}
-              className={getChipClass(rb.badge)}
-              title={`Over ${rb.displayOver}`}
-            >
-              {rb.badge}
-            </span>
-          ))}
+        <div style={{ marginTop: 12 }}>
+          <div className="hud-label">Ball-by-Ball Recent Deliveries</div>
+          <div className="recent-balls-strip" aria-label="Recent deliveries">
+            {scorecard.recentBalls.map((rb) => (
+              <span
+                key={rb.seq}
+                className={getChipClass(rb.badge)}
+                title={`Over ${rb.displayOver}`}
+              >
+                {rb.badge}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
@@ -140,8 +160,8 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
         <div className="innings-summary-box" aria-label="AI Innings Summary">
           {inningsSummaries.map((s) => (
             <div key={`${s.cycle}-${s.innings}`} style={{ marginBottom: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-                <Sparkles size={14} color="#10b981" aria-hidden="true" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
+                <Sparkles size={15} color="#16a34a" aria-hidden="true" />
                 <span>Innings {s.innings} AI Summary</span>
               </div>
               <div style={{ marginTop: 4 }}>{s.summary}</div>
@@ -157,27 +177,27 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
         </div>
       )}
 
-      <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
+      <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
         <button
           type="button"
           className="btn"
-          style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+          style={{ padding: '6px 12px', fontSize: '0.78rem' }}
           onClick={() => setExpanded((v) => !v)}
-          aria-expanded={showTables}
+          aria-expanded={expanded}
         >
-          {showTables ? (
+          {expanded ? (
             <>
-              <ChevronUp size={14} aria-hidden="true" /> Hide Full Scorecard
+              <ChevronUp size={14} aria-hidden="true" /> Hide Batting &amp; Bowling Card
             </>
           ) : (
             <>
-              <ChevronDown size={14} aria-hidden="true" /> Full Batting &amp; Bowling
+              <ChevronDown size={14} aria-hidden="true" /> Full Batting &amp; Bowling Card
             </>
           )}
         </button>
       </div>
 
-      {showTables && (
+      {expanded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 14 }}>
           {[scorecard.innings1, scorecard.innings2]
             .filter((inn) => inn && (inn.batters?.length > 0 || inn.bowlers?.length > 0))
@@ -202,8 +222,10 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
                       {inn.batters.map((b) => (
                         <tr key={b.name}>
                           <td>
-                            <div>{b.name}</div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                            <div>
+                              <strong>{b.name}</strong>
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>
                               {b.dismissal}
                             </div>
                           </td>
@@ -235,7 +257,9 @@ export function Scoreboard({ match, scorecard, inningsSummaries, showFullTables 
                       <tbody>
                         {inn.bowlers.map((bw) => (
                           <tr key={bw.name}>
-                            <td>{bw.name}</td>
+                            <td>
+                              <strong>{bw.name}</strong>
+                            </td>
                             <td>{bw.overs}</td>
                             <td>{bw.runs}</td>
                             <td>

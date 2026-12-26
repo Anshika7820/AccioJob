@@ -1,11 +1,11 @@
 {
-  "name": "Krikbuzz Live",
-  "short_name": "Krikbuzz",
-  "description": "Real-time cricket match centre with live scores, predictions, chat, and AI match Q&A.",
+  "name": "Krikbuzz Live — The Green Pavilion",
+  "short_name": "Krikbuzz Live",
+  "description": "Real-time cricket match centre with live scores, Match Momentum, predictions, fan chat, and MatchMind AI.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b111e",
-  "theme_color": "#10b981",
+  "background_color": "#f0fdf4",
+  "theme_color": "#064e3b",
   "icons": [
     {
       "src": "/icon.svg",

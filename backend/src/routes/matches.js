@@ -28,6 +28,8 @@ export function createMatchesRouter({ matchEngine, simulator }) {
             oversLimit: m.oversLimit,
             teams: m.teams,
             status: m.status,
+            isDemoFixture: Boolean(m.isDemoFixture),
+            scheduledTime: m.scheduledTime || '',
             currentInnings: m.currentInnings,
             lastSeq: m.lastSeq,
             cycle: m.cycle,

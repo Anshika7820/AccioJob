@@ -34,20 +34,20 @@ export function ChatPanel({ messages, user, onSendChat, onOpenAuth, isOffline })
   }
 
   return (
-    <section className="card" aria-label="Live Fan Chat">
+    <section className="card" aria-label="Fan Arena Live Chat">
       <div className="card-header">
         <h2 className="card-title">
-          <MessageSquare size={17} color="#10b981" aria-hidden="true" />
-          Fan Chat
+          <MessageSquare size={17} color="#16a34a" aria-hidden="true" />
+          Fan Arena
         </h2>
-        <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: '0.73rem', color: 'var(--muted)' }}>
           AI Moderated · 5 msgs / 10s
         </span>
       </div>
 
       <div className="chat-messages" ref={listRef} aria-live="polite">
         {messages.length === 0 ? (
-          <div className="empty-state">Cheer on your team — chat is live!</div>
+          <div className="empty-state">Cheer on your team — Fan Arena is live!</div>
         ) : (
           messages.map((m) => (
             <div className="chat-bubble" key={m.id || m._id || `${m.userName}-${m.createdAt}`}>
@@ -68,8 +68,9 @@ export function ChatPanel({ messages, user, onSendChat, onOpenAuth, isOffline })
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            color: '#fca5a5',
-            fontSize: '0.79rem',
+            color: 'var(--crimson)',
+            fontSize: '0.8rem',
+            fontWeight: 600,
             marginBottom: 8,
           }}
         >
@@ -86,7 +87,7 @@ export function ChatPanel({ messages, user, onSendChat, onOpenAuth, isOffline })
           id="fan-chat-input"
           type="text"
           className="text-input"
-          placeholder={user ? 'Say something to the stadium…' : 'Sign in to join fan chat…'}
+          placeholder={user ? 'Type your message…' : 'Sign in to join Fan Arena…'}
           value={text}
           maxLength={500}
           disabled={isOffline}

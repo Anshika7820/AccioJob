@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Target, Lock, CheckCircle2 } from 'lucide-react';
 
 const BUCKETS = [
-  { id: '0-5', label: '0–5 runs', hint: 'Tight over' },
-  { id: '6-10', label: '6–10 runs', hint: 'Balanced' },
-  { id: '11+', label: '11+ runs', hint: 'Big over!' },
+  { id: '0-5', label: '0–5', hint: 'Defensive' },
+  { id: '6-10', label: '6–10', hint: 'Popular' },
+  { id: '11+', label: '11+', hint: 'Aggressive' },
 ];
 
 export function PredictionsPanel({
@@ -48,13 +48,13 @@ export function PredictionsPanel({
   }
 
   return (
-    <section className="card" aria-label="Over Run Predictions">
+    <section className="card" aria-label="Prediction Arena">
       <div className="card-header">
         <h2 className="card-title">
-          <Target size={17} color="#f59e0b" aria-hidden="true" />
-          Predict Next Over
+          <Target size={17} color="#16a34a" aria-hidden="true" />
+          Prediction Arena
         </h2>
-        <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: '0.74rem', color: 'var(--muted)', fontWeight: 600 }}>
           10 pts exact · 3 pts adjacent
         </span>
       </div>
@@ -69,27 +69,28 @@ export function PredictionsPanel({
           style={{
             padding: 12,
             borderRadius: 12,
-            background: 'var(--emerald-dim)',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
+            background: 'var(--mint)',
+            border: '1px solid #86efac',
             fontSize: '0.86rem',
+            color: 'var(--forest)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-            <CheckCircle2 size={16} color="#10b981" aria-hidden="true" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}>
+            <CheckCircle2 size={16} color="#16a34a" aria-hidden="true" />
             <span>
-              Prediction placed for Inn {currentInnings}, Over {nextOver}:{' '}
+              Locked for Inn {currentInnings}, Over {nextOver}:{' '}
               <strong>{existingForNext.bucket}</strong>
             </span>
           </div>
-          <div style={{ marginTop: 4, fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-            Points score automatically when Over {nextOver} finishes.
+          <div style={{ marginTop: 4, fontSize: '0.76rem' }}>
+            Points score automatically when Over {nextOver} completes.
           </div>
         </div>
       ) : (
         <div>
-          <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>
-            Predict total runs in <strong>Innings {currentInnings}, Over {nextOver}</strong> (locks
-            when Over {nextOver} begins):
+          <div style={{ fontSize: '0.83rem', color: 'var(--muted)' }}>
+            How many runs in <strong>Innings {currentInnings}, Over {nextOver}</strong>? (Locks
+            when Over {nextOver} begins)
           </div>
 
           <div className="bucket-grid" role="radiogroup" aria-label="Run bucket options">
@@ -103,7 +104,7 @@ export function PredictionsPanel({
                 onClick={() => setSelectedBucket(b.id)}
               >
                 <div>{b.label}</div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--muted)' }}>
                   {b.hint}
                 </div>
               </button>
@@ -112,7 +113,7 @@ export function PredictionsPanel({
 
           <button
             type="button"
-            className="btn btn-gold"
+            className="btn btn-primary"
             style={{ width: '100%' }}
             disabled={submitting || isOffline}
             onClick={handleSubmit}
@@ -132,7 +133,8 @@ export function PredictionsPanel({
           style={{
             marginTop: 8,
             fontSize: '0.8rem',
-            color: feedback.type === 'ok' ? '#6ee7b7' : '#fca5a5',
+            fontWeight: 600,
+            color: feedback.type === 'ok' ? 'var(--primary)' : 'var(--crimson)',
           }}
         >
           {feedback.text}
@@ -140,8 +142,8 @@ export function PredictionsPanel({
       )}
 
       {myPredictions.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div className="hud-label">Your Predictions</div>
+        <div style={{ marginTop: 14 }}>
+          <div className="hud-label">Your Prediction History</div>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -163,7 +165,9 @@ export function PredictionsPanel({
                       {p.status === 'scored' ? `${p.actualRuns} (${p.actualBucket})` : 'Pending'}
                     </td>
                     <td>
-                      <strong>{p.status === 'scored' ? `+${p.pointsAwarded}` : '—'}</strong>
+                      <strong style={{ color: 'var(--forest)' }}>
+                        {p.status === 'scored' ? `+${p.pointsAwarded}` : '—'}
+                      </strong>
                     </td>
                   </tr>
                 ))}

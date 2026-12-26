@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   formatOvers,
   computeRunRate,
+  computeMomentum,
   computeScorecard,
   buildMatchFactSheet,
 } from '../../src/services/scorecard.js';
@@ -124,4 +125,26 @@ test('computeScorecard excludes wides/noballs from legal overs and counts all ru
   assert.equal(fact.topScorer.runs, 10);
   assert.equal(fact.leadingWicketTaker.name, 'M. Starc');
   assert.equal(fact.leadingWicketTaker.wickets, 1);
+});
+
+test('computeMomentum calculates rolling 6-legal-ball score and band accurately', () => {
+  const highMomentumBalls = [
+    { seq: 1, displayOver: '0.1', isLegal: true, isWicket: false, runs: 4, extras: 0, extraType: 'none', totalRuns: 4 },
+    { seq: 2, displayOver: '0.2', isLegal: true, isWicket: false, runs: 6, extras: 0, extraType: 'none', totalRuns: 6 },
+    { seq: 3, displayOver: '0.3', isLegal: true, isWicket: false, runs: 1, extras: 0, extraType: 'none', totalRuns: 1 },
+  ];
+  const high = computeMomentum(highMomentumBalls);
+  assert.equal(high.delta, 11);
+  assert.equal(high.score, 26);
+  assert.equal(high.label, 'High momentum');
+
+  const lowMomentumBalls = [
+    { seq: 1, displayOver: '0.1', isLegal: true, isWicket: true, runs: 0, extras: 0, extraType: 'none', totalRuns: 0 },
+    { seq: 2, displayOver: '0.2', isLegal: true, isWicket: true, runs: 0, extras: 0, extraType: 'none', totalRuns: 0 },
+    { seq: 3, displayOver: '0.3', isLegal: true, isWicket: false, runs: 0, extras: 0, extraType: 'none', totalRuns: 0 },
+  ];
+  const low = computeMomentum(lowMomentumBalls);
+  assert.equal(low.delta, -11);
+  assert.equal(low.score, 4);
+  assert.equal(low.label, 'Low momentum');
 });

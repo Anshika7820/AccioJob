@@ -19,19 +19,19 @@ export function BallFeed({ balls, loading }) {
   const ordered = [...balls].sort((a, b) => b.seq - a.seq);
 
   return (
-    <section className="card" aria-label="Ball-by-ball commentary feed">
+    <section className="card" aria-label="AI Commentary Studio">
       <div className="card-header">
         <h2 className="card-title">
-          <Activity size={17} color="#10b981" aria-hidden="true" />
-          Ball-by-Ball Commentary
+          <Activity size={17} color="#16a34a" aria-hidden="true" />
+          AI Commentary Studio
         </h2>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          {ordered.length} balls
+        <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+          {ordered.length} deliveries
         </span>
       </div>
 
       {loading ? (
-        <div className="empty-state">Loading live feed…</div>
+        <div className="empty-state">Loading live ball-by-ball feed…</div>
       ) : ordered.length === 0 ? (
         <div className="empty-state">Waiting for the first delivery…</div>
       ) : (
@@ -54,7 +54,7 @@ export function BallFeed({ balls, loading }) {
                       }`}
                   </div>
                   <div className="feed-meta">
-                    Inn {ball.innings} · Seq #{ball.seq} · {ball.bowler} → {ball.batsman}
+                    Innings {ball.innings} · Seq #{ball.seq} · {ball.bowler} → {ball.batsman}
                   </div>
                 </div>
               </article>

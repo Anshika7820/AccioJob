@@ -186,6 +186,49 @@ function computeInningsStats(inningsNum, balls, team) {
   };
 }
 
+export function computeMomentum(allCycleBalls) {
+  const legalBalls = [...allCycleBalls]
+    .filter((b) => b.isLegal)
+    .sort((a, b) => a.seq - b.seq);
+  const lastSix = legalBalls.slice(-6);
+
+  let rawDelta = 0;
+  const recentWeights = lastSix.map((b) => {
+    let weight = 0;
+    if (b.isWicket) {
+      weight = -5;
+    } else if (b.runs === 6) {
+      weight = 6;
+    } else if (b.runs === 4) {
+      weight = 4;
+    } else if (b.runs === 0 && (b.extras || 0) === 0) {
+      weight = -1;
+    } else {
+      weight = b.runs || b.totalRuns || 0;
+    }
+    rawDelta += weight;
+    return {
+      seq: b.seq,
+      displayOver: b.displayOver,
+      badge: formatBallBadge(b),
+      weight,
+    };
+  });
+
+  // Baseline 15 + rolling delta clamped to [0, 30]
+  const score = Math.max(0, Math.min(30, 15 + rawDelta));
+  const label =
+    score >= 21 ? 'High momentum' : score >= 11 ? 'Building momentum' : 'Low momentum';
+
+  return {
+    score,
+    max: 30,
+    delta: rawDelta,
+    label,
+    recentWeights,
+  };
+}
+
 export function computeScorecard(match, allCycleBalls) {
   const balls = [...allCycleBalls].sort((a, b) => a.seq - b.seq);
   const inn1Balls = balls.filter((b) => b.innings === 1);
@@ -255,6 +298,10 @@ export function computeScorecard(match, allCycleBalls) {
     overs: active.overs,
     runRate: active.runRate,
     extras: active.extras,
+    boundaries: active.fours + active.sixes,
+    fours: active.fours,
+    sixes: active.sixes,
+    momentum: computeMomentum(balls),
     target,
     requiredRuns,
     requiredRunRate,

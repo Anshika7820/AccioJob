@@ -22,11 +22,11 @@ export function AdminControls({ onSimulate, isOffline }) {
     <section className="card" aria-label="Admin Simulator Controls">
       <div className="card-header">
         <h2 className="card-title">
-          <Shield size={16} color="#10b981" aria-hidden="true" />
+          <Shield size={16} color="#16a34a" aria-hidden="true" />
           Admin Match Controls
         </h2>
         {statusMsg && (
-          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{statusMsg}</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>{statusMsg}</span>
         )}
       </div>
 

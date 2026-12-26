@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  Award,
-  ClipboardList,
+  Home,
   MessageSquare,
-  Sparkles,
+  Target,
+  User,
   WifiOff,
 } from 'lucide-react';
 import { api } from './services/api.js';
@@ -15,17 +15,35 @@ import {
   saveAuth,
   saveMatchCache,
 } from './services/offlineStore.js';
-import { HeaderBar } from './components/HeaderBar.jsx';
+import { Navbar } from './components/Navbar.jsx';
+import { HomePage } from './components/HomePage.jsx';
 import { Scoreboard } from './components/Scoreboard.jsx';
+import { MomentumMeter } from './components/MomentumMeter.jsx';
 import { BallFeed } from './components/BallFeed.jsx';
 import { PredictionsPanel } from './components/PredictionsPanel.jsx';
 import { LeaderboardPanel } from './components/LeaderboardPanel.jsx';
 import { ChatPanel } from './components/ChatPanel.jsx';
 import { AskMatchPanel } from './components/AskMatchPanel.jsx';
 import { AdminControls } from './components/AdminControls.jsx';
+import { ProfilePage } from './components/ProfilePage.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
 
 const MATCH_ID = 'demo';
+
+const ROUTE_PATHS = {
+  home: '/',
+  live: '/live',
+  predict: '/predict',
+  chat: '/chat',
+  ai: '/ai',
+  leaderboard: '/leaderboard',
+  profile: '/profile',
+};
+
+function pathToRoute(pathname) {
+  const entry = Object.entries(ROUTE_PATHS).find(([, p]) => p === pathname);
+  return entry ? entry[0] : 'live';
+}
 
 async function notifyWicket(ball) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -48,15 +66,19 @@ async function notifyWicket(ball) {
     }
     new Notification(title, { body, icon: '/icon.svg' });
   } catch {
-    // Ignore notification restrictions
+    // Ignore notification permission errors
   }
 }
 
 export default function App() {
+  const [route, setRoute] = useState(() =>
+    typeof window !== 'undefined' ? pathToRoute(window.location.pathname) : 'live'
+  );
   const [auth, setAuth] = useState(() => loadAuth());
   const [authOpen, setAuthOpen] = useState(false);
 
   const [match, setMatch] = useState(null);
+  const [upcomingFixtures, setUpcomingFixtures] = useState([]);
   const [scorecard, setScorecard] = useState(null);
   const [balls, setBalls] = useState([]);
   const [inningsSummaries, setInningsSummaries] = useState([]);
@@ -70,7 +92,6 @@ export default function App() {
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
-  const [activeTab, setActiveTab] = useState('live');
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
 
   const lastSeqRef = useRef(0);
@@ -78,6 +99,21 @@ export default function App() {
   notifyEnabledRef.current = notificationsEnabled;
   const authTokenRef = useRef(auth?.token || null);
   authTokenRef.current = auth?.token || null;
+
+  useEffect(() => {
+    const onPopState = () => setRoute(pathToRoute(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((nextRoute) => {
+    setRoute(nextRoute);
+    const targetPath = ROUTE_PATHS[nextRoute] || '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // Persist match cache for offline PWA scorecard
   useEffect(() => {
@@ -97,11 +133,15 @@ export default function App() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [detail, lb, chat] = await Promise.all([
+      const [allMatches, detail, lb, chat] = await Promise.all([
+        api.getMatches(),
         api.getMatchDetail(MATCH_ID),
         api.getLeaderboard(MATCH_ID),
         api.getChat(MATCH_ID),
       ]);
+      setUpcomingFixtures(
+        (allMatches.matches || []).filter((m) => m.matchId !== MATCH_ID)
+      );
       setMatch(detail.match);
       setScorecard(detail.scorecard);
       setBalls(detail.balls || []);
@@ -137,7 +177,6 @@ export default function App() {
     void loadInitialMatch();
   }, [loadInitialMatch]);
 
-  // Load user's predictions when signed in
   useEffect(() => {
     if (!auth?.token) {
       setMyPredictions([]);
@@ -149,7 +188,6 @@ export default function App() {
       .catch(() => {});
   }, [auth?.token]);
 
-  // Track browser online/offline state
   useEffect(() => {
     const onOnline = () => {
       setIsOffline(false);
@@ -164,7 +202,7 @@ export default function App() {
     };
   }, [loadInitialMatch]);
 
-  // WebSocket live subscription with replay-on-reconnect (`since=<lastSeq>`)
+  // WebSocket subscription with gap-free `since=<lastSeq>` replay
   useEffect(() => {
     if (loading) return;
 
@@ -280,8 +318,10 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
-      <HeaderBar
+    <div>
+      <Navbar
+        route={route}
+        onNavigate={navigate}
         wsStatus={wsStatus}
         isOffline={isOffline}
         notificationsEnabled={notificationsEnabled}
@@ -289,46 +329,92 @@ export default function App() {
         user={auth?.user}
         onOpenAuth={() => setAuthOpen(true)}
         onLogout={handleLogout}
+        scorecard={scorecard}
       />
 
-      {isOffline && (
-        <div className="banner offline" role="status">
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <WifiOff size={16} aria-hidden="true" />
-            Offline mode — displaying cached scorecard. Live feed will auto-replay when back online.
-          </span>
-        </div>
-      )}
-
-      {loadError && (
-        <div className="banner error" role="alert">
-          <span>{loadError}</span>
-          <button type="button" className="btn" onClick={loadInitialMatch}>
-            Retry
-          </button>
-        </div>
-      )}
-
-      <main>
-        <Scoreboard
-          match={match}
-          scorecard={scorecard}
-          inningsSummaries={inningsSummaries}
-          showFullTables={activeTab === 'scorecard'}
-        />
-
-        {auth?.user?.role === 'admin' && (
-          <div style={{ marginTop: 12 }}>
-            <AdminControls onSimulate={handleSimulate} isOffline={isOffline} />
+      <main className="app-container">
+        {isOffline && (
+          <div className="banner offline" role="status">
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <WifiOff size={16} aria-hidden="true" />
+              Offline mode — showing cached scorecard. Live updates will replay automatically when online.
+            </span>
           </div>
         )}
 
-        <div className="main-grid">
-          <div className={`col-stack ${activeTab === 'live' || activeTab === 'scorecard' ? '' : 'panel-hidden-mobile'}`}>
-            <BallFeed balls={balls} loading={loading} />
+        {loadError && (
+          <div className="banner error" role="alert">
+            <span>{loadError}</span>
+            <button type="button" className="btn" onClick={loadInitialMatch}>
+              Retry
+            </button>
           </div>
+        )}
 
-          <div className={`col-stack ${activeTab === 'predict' ? '' : 'panel-hidden-mobile'}`}>
+        {route === 'home' && (
+          <HomePage
+            match={match}
+            scorecard={scorecard}
+            inningsSummaries={inningsSummaries}
+            upcomingFixtures={upcomingFixtures}
+            leaderboard={leaderboard}
+            onNavigate={navigate}
+          />
+        )}
+
+        {route === 'live' && (
+          <div>
+            <Scoreboard
+              match={match}
+              scorecard={scorecard}
+              inningsSummaries={inningsSummaries}
+            />
+
+            {auth?.user?.role === 'admin' && (
+              <div style={{ marginBottom: 16 }}>
+                <AdminControls onSimulate={handleSimulate} isOffline={isOffline} />
+              </div>
+            )}
+
+            {/* 65% / 35% Desktop Live Match Dashboard */}
+            <div className="dashboard-top-grid">
+              <div className="col-stack">
+                <MomentumMeter momentum={scorecard?.momentum} />
+                <BallFeed balls={balls} loading={loading} />
+              </div>
+
+              <div className="col-stack">
+                <AskMatchPanel onAsk={handleAsk} isOffline={isOffline} />
+                <PredictionsPanel
+                  scorecard={scorecard}
+                  user={auth?.user}
+                  myPredictions={myPredictions}
+                  onPredict={handlePredict}
+                  onOpenAuth={() => setAuthOpen(true)}
+                  isOffline={isOffline}
+                />
+              </div>
+            </div>
+
+            {/* Below main section: Fan Arena & Leaderboard */}
+            <div className="dashboard-bottom-grid">
+              <ChatPanel
+                messages={chatMessages}
+                user={auth?.user}
+                onSendChat={handleSendChat}
+                onOpenAuth={() => setAuthOpen(true)}
+                isOffline={isOffline}
+              />
+              <LeaderboardPanel
+                leaderboard={leaderboard}
+                currentUserId={auth?.user?.id}
+              />
+            </div>
+          </div>
+        )}
+
+        {route === 'predict' && (
+          <div className="dashboard-bottom-grid" style={{ marginTop: 0 }}>
             <PredictionsPanel
               scorecard={scorecard}
               user={auth?.user}
@@ -337,66 +423,101 @@ export default function App() {
               onOpenAuth={() => setAuthOpen(true)}
               isOffline={isOffline}
             />
-            <LeaderboardPanel leaderboard={leaderboard} />
+            <LeaderboardPanel
+              leaderboard={leaderboard}
+              currentUserId={auth?.user?.id}
+            />
           </div>
+        )}
 
-          <div className={`col-stack ${activeTab === 'chat' || activeTab === 'ask' ? '' : 'panel-hidden-mobile'}`}>
-            <div className={activeTab === 'ask' ? 'panel-hidden-mobile' : ''}>
-              <ChatPanel
-                messages={chatMessages}
-                user={auth?.user}
-                onSendChat={handleSendChat}
-                onOpenAuth={() => setAuthOpen(true)}
-                isOffline={isOffline}
-              />
-            </div>
-            <div className={activeTab === 'chat' ? 'panel-hidden-mobile' : ''}>
-              <AskMatchPanel onAsk={handleAsk} isOffline={isOffline} />
-            </div>
+        {route === 'chat' && (
+          <div className="dashboard-bottom-grid" style={{ marginTop: 0 }}>
+            <ChatPanel
+              messages={chatMessages}
+              user={auth?.user}
+              onSendChat={handleSendChat}
+              onOpenAuth={() => setAuthOpen(true)}
+              isOffline={isOffline}
+            />
+            <BallFeed balls={balls} loading={loading} />
           </div>
-        </div>
+        )}
+
+        {route === 'ai' && (
+          <div className="dashboard-bottom-grid" style={{ marginTop: 0 }}>
+            <AskMatchPanel onAsk={handleAsk} isOffline={isOffline} />
+            <MomentumMeter momentum={scorecard?.momentum} />
+          </div>
+        )}
+
+        {route === 'leaderboard' && (
+          <LeaderboardPanel
+            leaderboard={leaderboard}
+            currentUserId={auth?.user?.id}
+          />
+        )}
+
+        {route === 'profile' && (
+          <ProfilePage
+            user={auth?.user}
+            myPredictions={myPredictions}
+            leaderboard={leaderboard}
+            onOpenAuth={() => setAuthOpen(true)}
+            onLogout={handleLogout}
+            onSimulate={handleSimulate}
+            isOffline={isOffline}
+          />
+        )}
+
+        <footer className="site-footer">
+          <span>
+            <strong>Krikbuzz Live</strong> — The Green Pavilion · Every ball. Every fan. Every moment.
+          </span>
+          <span>Live WebSocket Replay · Grounded AI · Over Predictions</span>
+        </footer>
       </main>
 
-      <nav className="mobile-tabs" aria-label="Match sections">
+      {/* Mobile Bottom Navigation: Home, Live, Predict, Chat, Profile */}
+      <nav className="mobile-tabs" aria-label="Mobile navigation">
         <button
           type="button"
-          className={`mobile-tab-btn ${activeTab === 'live' ? 'active' : ''}`}
-          onClick={() => setActiveTab('live')}
+          className={`mobile-tab-btn ${route === 'home' ? 'active' : ''}`}
+          onClick={() => navigate('home')}
+        >
+          <Home size={18} aria-hidden="true" />
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-tab-btn ${route === 'live' ? 'active' : ''}`}
+          onClick={() => navigate('live')}
         >
           <Activity size={18} aria-hidden="true" />
           <span>Live</span>
         </button>
         <button
           type="button"
-          className={`mobile-tab-btn ${activeTab === 'scorecard' ? 'active' : ''}`}
-          onClick={() => setActiveTab('scorecard')}
+          className={`mobile-tab-btn ${route === 'predict' ? 'active' : ''}`}
+          onClick={() => navigate('predict')}
         >
-          <ClipboardList size={18} aria-hidden="true" />
-          <span>Scorecard</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-tab-btn ${activeTab === 'predict' ? 'active' : ''}`}
-          onClick={() => setActiveTab('predict')}
-        >
-          <Award size={18} aria-hidden="true" />
+          <Target size={18} aria-hidden="true" />
           <span>Predict</span>
         </button>
         <button
           type="button"
-          className={`mobile-tab-btn ${activeTab === 'chat' ? 'active' : ''}`}
-          onClick={() => setActiveTab('chat')}
+          className={`mobile-tab-btn ${route === 'chat' ? 'active' : ''}`}
+          onClick={() => navigate('chat')}
         >
           <MessageSquare size={18} aria-hidden="true" />
           <span>Chat</span>
         </button>
         <button
           type="button"
-          className={`mobile-tab-btn ${activeTab === 'ask' ? 'active' : ''}`}
-          onClick={() => setActiveTab('ask')}
+          className={`mobile-tab-btn ${route === 'profile' ? 'active' : ''}`}
+          onClick={() => navigate('profile')}
         >
-          <Sparkles size={18} aria-hidden="true" />
-          <span>Ask AI</span>
+          <User size={18} aria-hidden="true" />
+          <span>Profile</span>
         </button>
       </nav>
 

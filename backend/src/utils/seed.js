@@ -93,4 +93,43 @@ export async function seedInitialData(matchEngine = null) {
     }
     console.log('[seed] Demo match seeded: demo');
   }
+
+  // 3. Seed upcoming demo fixtures (clearly labeled as demo fixtures)
+  const upcomingFixtures = [
+    {
+      matchId: 'demo-mi-csk',
+      title: 'Mumbai Indians vs Chennai Super Kings (Demo Fixture)',
+      venue: 'M. A. Chidambaram Stadium, Chennai',
+      format: 'T20',
+      oversLimit: 20,
+      teams: [
+        { code: 'MI', name: 'Mumbai Indians', players: [] },
+        { code: 'CSK', name: 'Chennai Super Kings', players: [] },
+      ],
+      status: 'upcoming',
+      isDemoFixture: true,
+      scheduledTime: 'Upcoming Demo Fixture · 7:30 PM IST',
+    },
+    {
+      matchId: 'demo-rcb-kkr',
+      title: 'Royal Challengers vs Knight Riders (Demo Fixture)',
+      venue: 'M. Chinnaswamy Stadium, Bengaluru',
+      format: 'T20',
+      oversLimit: 20,
+      teams: [
+        { code: 'RCB', name: 'Royal Challengers', players: [] },
+        { code: 'KKR', name: 'Knight Riders', players: [] },
+      ],
+      status: 'upcoming',
+      isDemoFixture: true,
+      scheduledTime: 'Upcoming Demo Fixture · Tomorrow 7:30 PM IST',
+    },
+  ];
+
+  for (const fixture of upcomingFixtures) {
+    const exists = await Match.exists({ matchId: fixture.matchId });
+    if (!exists) {
+      await Match.create({ ...fixture, currentInnings: 1, lastSeq: 0, cycle: 1, scorecard: {} });
+    }
+  }
 }

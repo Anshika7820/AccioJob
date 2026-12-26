@@ -3,9 +3,10 @@ import { Mic, MicOff, Sparkles, Volume2, VolumeX } from 'lucide-react';
 
 const QUICK_QUESTIONS = [
   'Who is the top scorer?',
-  'Who has the most wickets?',
-  'What is the current score and run rate?',
+  'What is the current run rate?',
+  'How many wickets have fallen?',
   'What happened on the last ball?',
+  'Who has the most wickets?',
 ];
 
 export function AskMatchPanel({ onAsk, isOffline }) {
@@ -78,11 +79,11 @@ export function AskMatchPanel({ onAsk, isOffline }) {
   }
 
   return (
-    <section className="card" aria-label="Ask the match AI assistant">
+    <section className="card" aria-label="MatchMind AI Assistant">
       <div className="card-header">
         <h2 className="card-title">
-          <Sparkles size={17} color="#38bdf8" aria-hidden="true" />
-          Ask the Match
+          <Sparkles size={17} color="#16a34a" aria-hidden="true" />
+          MatchMind AI
         </h2>
         <button
           type="button"
@@ -92,12 +93,16 @@ export function AskMatchPanel({ onAsk, isOffline }) {
           title={speakAloud ? 'Voice reply ON' : 'Voice reply OFF'}
         >
           {speakAloud ? (
-            <Volume2 size={15} color="#38bdf8" aria-hidden="true" />
+            <Volume2 size={15} color="#16a34a" aria-hidden="true" />
           ) : (
             <VolumeX size={15} aria-hidden="true" />
           )}
         </button>
       </div>
+
+      <p style={{ margin: '0 0 10px', fontSize: '0.8rem', color: 'var(--muted)' }}>
+        Ask anything about the match. Grounded strictly in stored deliveries.
+      </p>
 
       <div className="chip-row">
         {QUICK_QUESTIONS.map((q) => (
@@ -124,13 +129,13 @@ export function AskMatchPanel({ onAsk, isOffline }) {
         }}
       >
         <label htmlFor="ask-match-input" className="sr-only">
-          Ask a question about the live match
+          Ask MatchMind AI about the live match
         </label>
         <input
           id="ask-match-input"
           type="text"
           className="text-input"
-          placeholder="Ask stats or use voice mic…"
+          placeholder="Ask stats or tap mic…"
           value={question}
           disabled={isOffline}
           onChange={(e) => setQuestion(e.target.value)}
@@ -151,21 +156,21 @@ export function AskMatchPanel({ onAsk, isOffline }) {
       </form>
 
       {error && (
-        <div role="alert" style={{ marginTop: 8, fontSize: '0.8rem', color: '#fca5a5' }}>
+        <div role="alert" style={{ marginTop: 8, fontSize: '0.8rem', color: 'var(--crimson)' }}>
           {error}
         </div>
       )}
 
       {result && (
         <div className="ai-answer-box" role="region" aria-live="polite">
-          <div style={{ fontSize: '0.74rem', color: '#7dd3fc', marginBottom: 4 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>
             Q: {result.question}
           </div>
           <div>{result.answer}</div>
-          <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: 5 }}>
+          <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: 6 }}>
             {result.refused
               ? 'Guardrail: Refused ungrounded / out-of-scope query'
-              : 'Grounded strictly in stored ball-by-ball match data'}
+              : 'Verified from MongoDB ball-by-ball match records'}
           </div>
         </div>
       )}
