@@ -7,7 +7,7 @@ import { moderateChatText } from '../services/ai.js';
 
 export function createChatRouter({ pubsub }) {
   const router = Router({ mergeParams: true });
-  const chatRateLimiter = createChatRateLimiter();
+  const chatRateLimiter = createChatRateLimiter({ pubsub });
 
   router.get('/:id/chat', async (req, res, next) => {
     try {
@@ -31,23 +31,24 @@ export function createChatRouter({ pubsub }) {
       const matchId = req.params.id;
       const match = await Match.findOne({ matchId }).lean();
       if (!match) {
+        req.releaseChatRateLimit?.();
         return res.status(404).json({ error: 'Match not found' });
       }
 
       const rawText = req.body?.text;
       if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {
+        req.releaseChatRateLimit?.();
         return res.status(400).json({ error: 'Chat message text is required' });
       }
 
       const cleanText = rawText.trim().slice(0, 500);
       const modResult = await moderateChatText(cleanText);
       if (!modResult.allowed) {
+        req.releaseChatRateLimit?.();
         return res.status(422).json({
           error: modResult.reason || 'Message blocked by AI moderation',
         });
       }
-
-      req.consumeChatRateLimit?.();
 
       const doc = await ChatMessage.create({
         matchId,

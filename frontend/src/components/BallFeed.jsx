@@ -9,10 +9,10 @@ function getBallLabel(ball) {
 }
 
 function getChipClass(label) {
-  if (label === 'W') return 'ball-chip wicket';
-  if (label === '6') return 'ball-chip six';
-  if (label === '4') return 'ball-chip four';
-  return 'ball-chip';
+  if (label === 'W') return 'ball-chip wicket ball-pop';
+  if (label === '6') return 'ball-chip six ball-pop';
+  if (label === '4') return 'ball-chip four ball-pop';
+  return 'ball-chip ball-pop';
 }
 
 export function BallFeed({ balls, loading }) {

@@ -36,10 +36,10 @@ export function ProfilePage({
           }}
         >
           <div>
-            <strong>Test Fan:</strong> fan@krikbuzz.live / Fan@123
+            <strong>Recruiter Fan Demo:</strong> fan-demo@krikbuzz.live / RecruiterFan@2026
           </div>
           <div>
-            <strong>Test Admin:</strong> admin@krikbuzz.live / Admin@123
+            <strong>Recruiter Admin Demo:</strong> admin-demo@krikbuzz.live / RecruiterAdmin@2026
           </div>
         </div>
         <button type="button" className="btn btn-primary" onClick={onOpenAuth}>

@@ -2,21 +2,25 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Ball } from '../models/Ball.js';
 import { Match } from '../models/Match.js';
 
+const MAX_PENDING_QUEUE = 500;
+const MAX_REPLAY_BATCH = 500;
+const MAX_WS_BUFFERED_BYTES = 1024 * 1024; // 1 MB backpressure limit
+
 /**
  * WebSocket Hub mounted at /ws?matchId=<id>&since=<seq>
  *
  * Replay-before-live concurrency guarantee:
- * 1. New clients with `since` start with `ready = false`.
- * 2. Live events arriving while the MongoDB replay query is in-flight are buffered
- *    in `client.pendingQueue`.
- * 3. Missed balls (`seq > since`, sorted ascending) are sent first.
- * 4. Buffered live events are flushed (filtering out any ball with `seq <= lastSentSeq`).
- * 5. `client.ready = true`; subsequent broadcasts serialize once per match event and
- *    fan out directly to every open socket.
+ * 1. Validates `since` strictly (rejects negative/non-integer values with 1008).
+ * 2. New clients with `since` start with `ready = false`.
+ * 3. Live events arriving while MongoDB replay runs are buffered in a bounded
+ *    `client.pendingQueue` (disconnecting slow consumers past MAX_PENDING_QUEUE).
+ * 4. Missed balls (`seq > since`, sorted ascending) are streamed in bounded batches.
+ * 5. Buffered live events are flushed (deduplicating `seq <= lastSentSeq`).
+ * 6. `client.ready = true`; broadcasts serialize once per match event and drop
+ *    slow sockets exceeding MAX_WS_BUFFERED_BYTES.
  */
 export function createWsHub({ server, pubsub }) {
   const wss = new WebSocketServer({ noServer: true });
-  // Map<matchId, Set<ClientState>>
   const rooms = new Map();
 
   function addClientToRoom(matchId, client) {
@@ -35,9 +39,21 @@ export function createWsHub({ server, pubsub }) {
     }
   }
 
-  function sendJson(ws, payloadStr) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(payloadStr);
+  function sendJson(ws, payloadStr, onBackpressure) {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
+      onBackpressure?.();
+      return;
+    }
+    ws.send(payloadStr);
+  }
+
+  function disconnectSlowClient(client) {
+    removeClientFromRoom(client.matchId, client);
+    try {
+      client.ws.close(1008, 'Slow consumer disconnected');
+    } catch {
+      client.ws.terminate();
     }
   }
 
@@ -50,6 +66,10 @@ export function createWsHub({ server, pubsub }) {
       if (client.ws.readyState !== WebSocket.OPEN) continue;
 
       if (!client.ready) {
+        if (client.pendingQueue.length >= MAX_PENDING_QUEUE) {
+          disconnectSlowClient(client);
+          continue;
+        }
         client.pendingQueue.push({ event, payloadStr });
         continue;
       }
@@ -58,7 +78,7 @@ export function createWsHub({ server, pubsub }) {
         if (event.seq <= client.lastSentSeq) continue;
         client.lastSentSeq = event.seq;
       }
-      sendJson(client.ws, payloadStr);
+      sendJson(client.ws, payloadStr, () => disconnectSlowClient(client));
     }
   }
 
@@ -71,11 +91,22 @@ export function createWsHub({ server, pubsub }) {
     const matchId = reqUrl.searchParams.get('matchId') || 'demo';
     const sinceParam = reqUrl.searchParams.get('since');
     const hasSince = sinceParam !== null && sinceParam !== '';
-    const parsedSince = hasSince ? Number(sinceParam) : null;
-    const sinceSeq =
-      hasSince && Number.isFinite(parsedSince) && parsedSince >= 0
-        ? Math.floor(parsedSince)
-        : null;
+
+    let sinceSeq = null;
+    if (hasSince) {
+      if (!/^\d+$/.test(sinceParam)) {
+        sendJson(ws, JSON.stringify({ type: 'error', error: 'Invalid since sequence number' }));
+        ws.close(1008, 'Invalid since sequence number');
+        return;
+      }
+      const parsed = Number(sinceParam);
+      if (!Number.isSafeInteger(parsed) || parsed < 0) {
+        sendJson(ws, JSON.stringify({ type: 'error', error: 'Invalid since sequence number' }));
+        ws.close(1008, 'Invalid since sequence number');
+        return;
+      }
+      sinceSeq = parsed;
+    }
 
     const matchDoc = await Match.findOne({ matchId }).select('scorecard').lean();
     if (!matchDoc) {
@@ -109,45 +140,64 @@ export function createWsHub({ server, pubsub }) {
 
     if (sinceSeq !== null) {
       try {
-        const missedBalls = await Ball.find({
-          matchId,
-          seq: { $gt: sinceSeq },
-        })
-          .sort({ seq: 1 })
-          .lean();
+        let cursorSeq = sinceSeq;
+        let lastBatch = [];
 
-        if (ws.readyState !== WebSocket.OPEN) {
-          removeClientFromRoom(matchId, client);
-          return;
-        }
+        // Paginated replay loop so large reconnect gaps never overload memory
+        while (true) {
+          const batch = await Ball.find({
+            matchId,
+            seq: { $gt: cursorSeq },
+          })
+            .sort({ seq: 1 })
+            .limit(MAX_REPLAY_BATCH)
+            .lean();
 
-        for (let i = 0; i < missedBalls.length; i++) {
-          const ball = missedBalls[i];
-          const isLastReplayed = i === missedBalls.length - 1;
-          const msg = formatBallMessage(
-            ball,
-            isLastReplayed ? matchDoc.scorecard : null
-          );
-          sendJson(ws, JSON.stringify(msg));
-          if (ball.seq > client.lastSentSeq) {
-            client.lastSentSeq = ball.seq;
+          if (ws.readyState !== WebSocket.OPEN) {
+            removeClientFromRoom(matchId, client);
+            return;
           }
+
+          if (batch.length === 0) break;
+          lastBatch = batch;
+
+          for (let i = 0; i < batch.length; i++) {
+            const ball = batch[i];
+            const isPotentiallyFinal = batch.length < MAX_REPLAY_BATCH && i === batch.length - 1;
+            const msg = formatBallMessage(
+              ball,
+              isPotentiallyFinal ? matchDoc.scorecard : null
+            );
+            sendJson(ws, JSON.stringify(msg), () => disconnectSlowClient(client));
+            if (ball.seq > client.lastSentSeq) {
+              client.lastSentSeq = ball.seq;
+            }
+            cursorSeq = ball.seq;
+          }
+
+          if (batch.length < MAX_REPLAY_BATCH) break;
         }
 
-        // Flush live messages buffered while replay was running
+        // Flush live messages buffered while paginated replay was running
         for (const queued of client.pendingQueue) {
           if (queued.event.type === 'ball') {
             if (queued.event.seq <= client.lastSentSeq) continue;
             client.lastSentSeq = queued.event.seq;
           }
-          sendJson(ws, queued.payloadStr);
+          sendJson(ws, queued.payloadStr, () => disconnectSlowClient(client));
         }
         client.pendingQueue = [];
         client.ready = true;
+        void lastBatch;
       } catch (err) {
         console.error('[wsHub] Replay failed:', err);
         client.pendingQueue = [];
-        client.ready = true;
+        try {
+          ws.close(1011, 'Replay failed');
+        } catch {
+          ws.terminate();
+        }
+        removeClientFromRoom(matchId, client);
       }
     }
   });

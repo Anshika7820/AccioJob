@@ -4,6 +4,7 @@ import { pathToFileURL } from 'url';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { createPubSub } from './services/pubsub.js';
+import { setDistributedLockProvider } from './services/matchLock.js';
 import { createWsHub } from './services/wsHub.js';
 import { createMatchEngine } from './services/matchEngine.js';
 import { createDemoSimulator } from './services/simulator.js';
@@ -22,15 +23,19 @@ export async function startServer({
 
   const pubsub = createPubSub({ redisUrl, emitter: pubsubEmitter });
   await pubsub.init();
+  if (pubsub.getMode() === 'redis') {
+    setDistributedLockProvider(pubsub);
+  }
 
   const matchEngine = createMatchEngine({ pubsub });
-  const simulator = createDemoSimulator(matchEngine);
+  const simulator = createDemoSimulator(matchEngine, { pubsub });
 
   await seedInitialData(matchEngine);
 
-  const app = createApp({ matchEngine, simulator, pubsub });
+  let wsHub = null;
+  const app = createApp({ matchEngine, simulator, pubsub, getWsHub: () => wsHub });
   const server = http.createServer(app);
-  const wsHub = createWsHub({ server, pubsub });
+  wsHub = createWsHub({ server, pubsub });
 
   await new Promise((resolve) => {
     server.listen(port, resolve);

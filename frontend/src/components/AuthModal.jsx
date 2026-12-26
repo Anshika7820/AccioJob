@@ -85,7 +85,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="fan@krikbuzz.live"
+              placeholder="fan-demo@krikbuzz.live"
             />
           </div>
 
@@ -133,10 +133,10 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
             }}
           >
             <div>
-              <strong>Test Fan:</strong> fan@krikbuzz.live / Fan@123
+              <strong>Recruiter Fan Demo:</strong> fan-demo@krikbuzz.live / RecruiterFan@2026
             </div>
             <div>
-              <strong>Test Admin:</strong> admin@krikbuzz.live / Admin@123
+              <strong>Recruiter Admin Demo:</strong> admin-demo@krikbuzz.live / RecruiterAdmin@2026
             </div>
           </div>
         )}

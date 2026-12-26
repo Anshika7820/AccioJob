@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Sparkles, Trophy } from 'lucide-react';
+import { ChevronDown, ChevronUp, Sparkles, TrendingUp, Trophy } from 'lucide-react';
 
 function getChipClass(badge) {
-  if (badge === 'W') return 'ball-chip wicket';
-  if (badge === '6') return 'ball-chip six';
-  if (badge === '4') return 'ball-chip four';
-  return 'ball-chip';
+  if (badge === 'W') return 'ball-chip wicket ball-pop';
+  if (badge === '6') return 'ball-chip six ball-pop';
+  if (badge === '4') return 'ball-chip four ball-pop';
+  return 'ball-chip ball-pop';
 }
 
 export function Scoreboard({ match, scorecard, inningsSummaries, defaultExpanded = false }) {
@@ -29,6 +29,8 @@ export function Scoreboard({ match, scorecard, inningsSummaries, defaultExpanded
   const currentBowler = (activeInn?.bowlers || []).find(
     (bw) => bw.name === activeInn?.currentBowler
   );
+  const timelineLastSix = (scorecard.recentBalls || []).slice(-6);
+  const insights = scorecard.insights;
 
   return (
     <section className="scoreboard-card" aria-label="Pulse Scoreboard" aria-live="polite">
@@ -103,6 +105,21 @@ export function Scoreboard({ match, scorecard, inningsSummaries, defaultExpanded
         </div>
       )}
 
+      {/* Match Timeline: Latest 6 deliveries horizontal timeline */}
+      {timelineLastSix.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div className="hud-label">Match Timeline — Latest 6 Deliveries</div>
+          <div className="timeline-strip" aria-label="Latest 6 deliveries timeline">
+            {timelineLastSix.map((rb) => (
+              <div key={rb.seq} className="timeline-node">
+                <span className={getChipClass(rb.badge)}>{rb.badge}</span>
+                <span className="timeline-over">{rb.displayOver}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mini-hud-grid">
         <div className="hud-box">
           <div className="hud-label">At the crease</div>
@@ -139,19 +156,35 @@ export function Scoreboard({ match, scorecard, inningsSummaries, defaultExpanded
         </div>
       </div>
 
-      {scorecard.recentBalls?.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div className="hud-label">Ball-by-Ball Recent Deliveries</div>
-          <div className="recent-balls-strip" aria-label="Recent deliveries">
-            {scorecard.recentBalls.map((rb) => (
-              <span
-                key={rb.seq}
-                className={getChipClass(rb.badge)}
-                title={`Over ${rb.displayOver}`}
-              >
-                {rb.badge}
-              </span>
-            ))}
+      {/* Calculated Match Insights Panel */}
+      {insights && (
+        <div className="insights-grid" aria-label="Calculated Match Insights">
+          <div className="insight-tile">
+            <div className="hud-label">
+              <TrendingUp size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Scoring Trend
+            </div>
+            <div className="insight-val">{insights.scoringTrend}</div>
+          </div>
+          <div className="insight-tile">
+            <div className="hud-label">Best Over</div>
+            <div className="insight-val">
+              {insights.bestOver
+                ? `Inn ${insights.bestOver.innings}, Over ${insights.bestOver.over}: ${insights.bestOver.runs} runs`
+                : '—'}
+            </div>
+          </div>
+          <div className="insight-tile">
+            <div className="hud-label">Recent Wicket</div>
+            <div className="insight-val">
+              {insights.recentWicket
+                ? `${insights.recentWicket.player} (${insights.recentWicket.wicketType} b ${insights.recentWicket.bowler}, ${insights.recentWicket.displayOver})`
+                : 'No wickets yet'}
+            </div>
+          </div>
+          <div className="insight-tile">
+            <div className="hud-label">Innings Summary</div>
+            <div className="insight-val">{insights.inningsSummaryLine}</div>
           </div>
         </div>
       )}

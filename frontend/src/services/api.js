@@ -64,4 +64,17 @@ export const api = {
       body: payload,
       token,
     }),
+  getAdminOverview: (token, matchId = 'demo') =>
+    request(`/api/admin/overview?matchId=${encodeURIComponent(matchId)}`, { token }),
+  deleteChatMessage: (messageId, token) =>
+    request(`/api/admin/chat/${encodeURIComponent(messageId)}`, {
+      method: 'DELETE',
+      token,
+    }),
+  updateUserRole: (userId, role, token) =>
+    request(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: { role },
+      token,
+    }),
 };

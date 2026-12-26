@@ -5,13 +5,34 @@ import { env } from '../config/env.js';
 const CHANNEL_PREFIX = 'krikbuzz:match:';
 const CHANNEL_PATTERN = `${CHANNEL_PREFIX}*`;
 
+const RENEW_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("pexpire", KEYS[1], ARGV[2])
+else
+  return 0
+end
+`;
+
+const RELEASE_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+`;
+
 /**
- * Pub/Sub abstraction supporting Redis Pub/Sub across multiple server instances (G1),
- * with automatic fallback to an in-process EventEmitter when REDIS_URL is not set.
+ * Pub/Sub + Distributed Lock abstraction.
+ * Uses Redis when REDIS_URL is configured (scaling WS hubs, rate limits, and
+ * simulator leader election across multiple backend instances) and falls back
+ * cleanly to in-process primitives for single-node / test runs.
  */
 export function createPubSub({ redisUrl = env.redisUrl, emitter = null } = {}) {
   const localEmitter = emitter || new EventEmitter();
   localEmitter.setMaxListeners(100);
+
+  // In-memory lock map used when Redis is not configured
+  const localLocks = new Map();
 
   let pubClient = null;
   let subClient = null;
@@ -76,8 +97,58 @@ export function createPubSub({ redisUrl = env.redisUrl, emitter = null } = {}) {
     return () => handlers.delete(handler);
   }
 
+  async function tryAcquireOnce(key, owner, ttlMs) {
+    if (mode === 'redis' && pubClient) {
+      const res = await pubClient.set(key, owner, 'PX', ttlMs, 'NX');
+      return res === 'OK';
+    }
+    const now = Date.now();
+    const current = localLocks.get(key);
+    if (!current || current.expiresAt <= now || current.owner === owner) {
+      localLocks.set(key, { owner, expiresAt: now + ttlMs });
+      return true;
+    }
+    return false;
+  }
+
+  async function acquireLock(key, owner, ttlMs = 5000, waitTimeoutMs = 0) {
+    const deadline = Date.now() + waitTimeoutMs;
+    while (true) {
+      const ok = await tryAcquireOnce(key, owner, ttlMs);
+      if (ok) return true;
+      if (Date.now() >= deadline) return false;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+
+  async function renewLock(key, owner, ttlMs = 6000) {
+    if (mode === 'redis' && pubClient) {
+      const res = await pubClient.eval(RENEW_LUA, 1, key, owner, ttlMs);
+      return res === 1;
+    }
+    const now = Date.now();
+    const current = localLocks.get(key);
+    if (current && current.owner === owner && current.expiresAt > now) {
+      current.expiresAt = now + ttlMs;
+      return true;
+    }
+    return false;
+  }
+
+  async function releaseLock(key, owner) {
+    if (mode === 'redis' && pubClient) {
+      await pubClient.eval(RELEASE_LUA, 1, key, owner);
+      return;
+    }
+    const current = localLocks.get(key);
+    if (current && current.owner === owner) {
+      localLocks.delete(key);
+    }
+  }
+
   async function close() {
     handlers.clear();
+    localLocks.clear();
     localEmitter.off('match:event', localListener);
     if (subClient) {
       await subClient.quit().catch(() => {});
@@ -93,7 +164,11 @@ export function createPubSub({ redisUrl = env.redisUrl, emitter = null } = {}) {
     init,
     publish,
     subscribe,
+    acquireLock,
+    renewLock,
+    releaseLock,
     close,
     getMode: () => mode,
+    getRedisClient: () => (mode === 'redis' ? pubClient : null),
   };
 }

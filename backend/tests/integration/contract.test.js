@@ -348,3 +348,76 @@ test('G2: Innings completion generates AI innings summary with 3 highlights', as
   assert.ok(typeof summaryEvent.summary === 'string' && summaryEvent.summary.length > 10);
   assert.equal(summaryEvent.highlights.length, 3);
 });
+
+test('Hardening: WS rejects invalid since, concurrent chat burst is capped at 5/10s, and Recruiter Demo Admin restrictions work', async () => {
+  // 1. Invalid `since` WebSocket parameter rejected with 1008
+  const badWs = new WebSocket(`${wsBaseUrl}/ws?matchId=demo&since=-5`);
+  const closeCode = await new Promise((resolve) => {
+    badWs.on('close', (code) => resolve(code));
+  });
+  assert.equal(closeCode, 1008);
+
+  // 2. Concurrent chat burst safety (7 parallel requests -> max 5 allowed, rest 429)
+  resetChatRateLimits();
+  const burstUser = await jsonReq('/api/auth/signup', {
+    method: 'POST',
+    body: { email: 'burst@example.com', password: 'password123', name: 'Burst Fan' },
+  });
+  const burstToken = burstUser.data.token;
+  const burstResults = await Promise.all(
+    Array.from({ length: 7 }, (_, idx) =>
+      jsonReq('/api/matches/demo/chat', {
+        method: 'POST',
+        token: burstToken,
+        body: { text: `Concurrent cheer #${idx + 1}` },
+      })
+    )
+  );
+  const okCount = burstResults.filter((r) => r.status === 201).length;
+  const limitedCount = burstResults.filter((r) => r.status === 429).length;
+  assert.equal(okCount, 5);
+  assert.equal(limitedCount, 2);
+
+  // 3. Recruiter Demo Admin can read /api/admin/overview & simulate, but cannot mutate roles
+  const recruiterAdminLogin = await jsonReq('/api/auth/login', {
+    method: 'POST',
+    body: {
+      email: env.recruiterAdminEmail,
+      password: env.recruiterAdminPassword,
+    },
+  });
+  assert.equal(recruiterAdminLogin.status, 200);
+  assert.equal(recruiterAdminLogin.data.user.role, 'admin');
+  assert.equal(recruiterAdminLogin.data.user.isDemoAccount, true);
+  const demoAdminToken = recruiterAdminLogin.data.token;
+
+  const overviewRes = await jsonReq('/api/admin/overview?matchId=demo', {
+    token: demoAdminToken,
+  });
+  assert.equal(overviewRes.status, 200);
+  assert.equal(overviewRes.data.isDemoAdmin, true);
+  assert.ok(overviewRes.data.aiStatus);
+
+  // Recruiter Demo Fan cannot access /api/admin/overview -> 403
+  const recruiterFanLogin = await jsonReq('/api/auth/login', {
+    method: 'POST',
+    body: {
+      email: env.recruiterFanEmail,
+      password: env.recruiterFanPassword,
+    },
+  });
+  assert.equal(recruiterFanLogin.status, 200);
+  const fanOverviewRes = await jsonReq('/api/admin/overview?matchId=demo', {
+    token: recruiterFanLogin.data.token,
+  });
+  assert.equal(fanOverviewRes.status, 403);
+
+  // Recruiter Demo Admin blocked from changing permanent roles -> 403
+  const targetUserId = burstUser.data.user.id;
+  const roleChangeAttempt = await jsonReq(`/api/admin/users/${targetUserId}/role`, {
+    method: 'PATCH',
+    token: demoAdminToken,
+    body: { role: 'admin' },
+  });
+  assert.equal(roleChangeAttempt.status, 403);
+});

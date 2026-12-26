@@ -4,15 +4,7 @@ import { formatBallMessage } from './wsHub.js';
 import { computeScorecard, buildMatchFactSheet } from './scorecard.js';
 import { scoreOverPredictions, getMatchLeaderboard } from './prediction.js';
 import { generateBallCommentary, generateInningsSummary } from './ai.js';
-
-const matchLocks = new Map();
-
-function withMatchLock(matchId, fn) {
-  const prev = matchLocks.get(matchId) || Promise.resolve();
-  const next = prev.then(fn, fn);
-  matchLocks.set(matchId, next.catch(() => {}));
-  return next;
-}
+import { withMatchLock } from './matchLock.js';
 
 const OUTCOME_TABLE = [
   { weight: 28, runs: 0, extraType: 'none', extras: 0, isWicket: false },
@@ -168,16 +160,12 @@ export function createMatchEngine({ pubsub }) {
       const bowler = overrides.bowler || derived.bowler;
       const dismissedPlayer = isWicket ? overrides.dismissedPlayer || batsman : null;
 
-      // Atomic monotonic sequence number across cycles
-      match = await Match.findOneAndUpdate(
-        { matchId },
-        { $inc: { lastSeq: 1 } },
-        { new: true }
-      );
+      const currentSeq = match.lastSeq || 0;
+      const nextSeq = currentSeq + 1;
 
       const ballDoc = await Ball.create({
         matchId,
-        seq: match.lastSeq,
+        seq: nextSeq,
         cycle: match.cycle,
         innings: overrides.innings || derived.innings,
         over: overrides.over || derived.over,
@@ -211,11 +199,13 @@ export function createMatchEngine({ pubsub }) {
 
       let inningsJustEnded = false;
       let matchJustCompleted = false;
+      let nextInnings = match.currentInnings;
+      let nextStatus = match.status;
 
       if (activeInn === 1) {
         if (innLegalBalls >= maxLegal || innWickets >= 10) {
           inningsJustEnded = true;
-          match.currentInnings = 2;
+          nextInnings = 2;
         }
       } else {
         const inn1Runs = updatedCycleBalls
@@ -225,15 +215,39 @@ export function createMatchEngine({ pubsub }) {
         if (innRuns >= target || innLegalBalls >= maxLegal || innWickets >= 10) {
           inningsJustEnded = true;
           matchJustCompleted = true;
-          match.status = 'completed';
+          nextStatus = 'completed';
         }
       }
 
-      const scorecard = computeScorecard(match, updatedCycleBalls);
-      match.scorecard = scorecard;
-      await match.save();
+      const projectedMatch = {
+        ...match.toObject(),
+        lastSeq: nextSeq,
+        currentInnings: nextInnings,
+        status: nextStatus,
+      };
+      const scorecard = computeScorecard(projectedMatch, updatedCycleBalls);
 
-      // Publish live ball IMMEDIATELY before any AI or scoring awaits
+      const updatedMatch = await Match.findOneAndUpdate(
+        { matchId, lastSeq: currentSeq },
+        {
+          $set: {
+            lastSeq: nextSeq,
+            currentInnings: nextInnings,
+            status: nextStatus,
+            scorecard,
+          },
+        },
+        { new: true }
+      );
+
+      if (!updatedMatch) {
+        await Ball.deleteOne({ _id: ballDoc._id }).catch(() => {});
+        throw new Error('Concurrent sequence update conflict while persisting ball');
+      }
+
+      match = updatedMatch;
+
+      // Publish live ball ONLY after atomic Ball + Match persistence succeeded
       await pubsub.publish(matchId, formatBallMessage(ballObj, scorecard));
 
       // Score predictions if over finished

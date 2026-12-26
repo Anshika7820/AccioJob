@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Target, Lock, CheckCircle2 } from 'lucide-react';
+import { Target, Lock, CheckCircle2, Clock } from 'lucide-react';
 
 const BUCKETS = [
   { id: '0-5', label: '0–5', hint: 'Defensive' },
@@ -21,6 +21,7 @@ export function PredictionsPanel({
 
   const nextOver = scorecard?.nextPredictableOver;
   const currentInnings = scorecard?.currentInnings || 1;
+  const ballsRemainingInCurrentOver = 6 - ((scorecard?.legalBalls || 0) % 6);
   const existingForNext = myPredictions.find(
     (p) => p.innings === currentInnings && p.over === nextOver
   );
@@ -54,9 +55,16 @@ export function PredictionsPanel({
           <Target size={17} color="#16a34a" aria-hidden="true" />
           Prediction Arena
         </h2>
-        <span style={{ fontSize: '0.74rem', color: 'var(--muted)', fontWeight: 600 }}>
-          10 pts exact · 3 pts adjacent
-        </span>
+        {nextOver && scorecard?.status !== 'completed' ? (
+          <span className="live-badge" title="Balls remaining before lock">
+            <Clock size={12} aria-hidden="true" />
+            Locks in {ballsRemainingInCurrentOver} legal ball{ballsRemainingInCurrentOver === 1 ? '' : 's'}
+          </span>
+        ) : (
+          <span className="live-badge" style={{ background: '#fee2e2', color: '#991b1b' }}>
+            <Lock size={12} aria-hidden="true" /> Locked
+          </span>
+        )}
       </div>
 
       {!nextOver || scorecard?.status === 'completed' ? (
@@ -83,14 +91,13 @@ export function PredictionsPanel({
             </span>
           </div>
           <div style={{ marginTop: 4, fontSize: '0.76rem' }}>
-            Points score automatically when Over {nextOver} completes.
+            10 pts exact · 3 pts adjacent — scores automatically when Over {nextOver} completes.
           </div>
         </div>
       ) : (
         <div>
           <div style={{ fontSize: '0.83rem', color: 'var(--muted)' }}>
-            How many runs in <strong>Innings {currentInnings}, Over {nextOver}</strong>? (Locks
-            when Over {nextOver} begins)
+            How many runs in <strong>Innings {currentInnings}, Over {nextOver}</strong>? (10 pts exact · 3 pts adjacent)
           </div>
 
           <div className="bucket-grid" role="radiogroup" aria-label="Run bucket options">

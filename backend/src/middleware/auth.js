@@ -24,7 +24,7 @@ async function resolveUserFromHeader(authHeader) {
   if (!token) return null;
 
   const decoded = jwt.verify(token, env.jwtSecret);
-  const user = await User.findById(decoded.sub).select('email name role');
+  const user = await User.findById(decoded.sub).select('email name role isDemoAccount');
   if (!user) return null;
   return user.toSafeJSON();
 }
@@ -57,6 +57,21 @@ export function requireAdmin(req, res, next) {
   }
   if (req.user.role !== 'admin') {
     return res.status(403).json({ error: 'Admin role required' });
+  }
+  return next();
+}
+
+export function requireFullAdmin(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin role required' });
+  }
+  if (req.user.isDemoAccount) {
+    return res.status(403).json({
+      error: 'Recruiter Demo Admin cannot modify permanent roles or delete accounts',
+    });
   }
   return next();
 }

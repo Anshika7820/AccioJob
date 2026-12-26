@@ -23,6 +23,10 @@ const userSchema = new mongoose.Schema(
       enum: ['fan', 'admin'],
       default: 'fan',
     },
+    isDemoAccount: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
@@ -33,6 +37,7 @@ userSchema.methods.toSafeJSON = function () {
     email: this.email,
     name: this.name,
     role: this.role,
+    isDemoAccount: Boolean(this.isDemoAccount),
   };
 };
 

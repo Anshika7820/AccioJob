@@ -1,6 +1,7 @@
 import { Ball } from '../models/Ball.js';
 import { Match } from '../models/Match.js';
 import { Prediction, PREDICTION_BUCKETS } from '../models/Prediction.js';
+import { withMatchLock } from './matchLock.js';
 
 export function getBucketForRuns(runs) {
   if (runs <= 5) return '0-5';
@@ -33,70 +34,72 @@ export async function placePrediction({ matchId, user, innings, over, bucket }) 
     );
   }
 
-  const match = await Match.findOne({ matchId });
-  if (!match) {
-    throw new PredictionError(`Match "${matchId}" not found`, 404);
-  }
+  return withMatchLock(matchId, async () => {
+    const match = await Match.findOne({ matchId });
+    if (!match) {
+      throw new PredictionError(`Match "${matchId}" not found`, 404);
+    }
 
-  const innNum = innings === undefined || innings === null ? match.currentInnings : Number(innings);
-  const overNum = Number(over);
-  if (![1, 2].includes(innNum)) {
-    throw new PredictionError('innings must be 1 or 2', 400);
-  }
+    const innNum = innings === undefined || innings === null ? match.currentInnings : Number(innings);
+    const overNum = Number(over);
+    if (![1, 2].includes(innNum)) {
+      throw new PredictionError('innings must be 1 or 2', 400);
+    }
 
-  if (!Number.isInteger(overNum) || overNum < 1 || overNum > match.oversLimit) {
-    throw new PredictionError(
-      `over must be an integer between 1 and ${match.oversLimit}`,
-      400
-    );
-  }
-
-  if (match.status === 'completed') {
-    throw new PredictionError('Match is completed; predictions are locked', 409);
-  }
-
-  if (innNum < match.currentInnings) {
-    throw new PredictionError(
-      `Innings ${innNum} has already finished; predictions are locked`,
-      409
-    );
-  }
-
-  // Lock as soon as the first ball of that over has been bowled
-  const overStarted = await Ball.exists({
-    matchId,
-    cycle: match.cycle,
-    innings: innNum,
-    over: overNum,
-  });
-
-  if (overStarted) {
-    throw new PredictionError(
-      `Over ${overNum} (innings ${innNum}) has already started; predictions are locked`,
-      409
-    );
-  }
-
-  try {
-    const prediction = await Prediction.create({
-      matchId,
-      cycle: match.cycle,
-      userId: user.id,
-      userName: user.name,
-      innings: innNum,
-      over: overNum,
-      bucket,
-    });
-    return prediction.toObject();
-  } catch (err) {
-    if (err.code === 11000) {
+    if (!Number.isInteger(overNum) || overNum < 1 || overNum > match.oversLimit) {
       throw new PredictionError(
-        `You already placed a prediction for innings ${innNum}, over ${overNum}`,
+        `over must be an integer between 1 and ${match.oversLimit}`,
+        400
+      );
+    }
+
+    if (match.status === 'completed') {
+      throw new PredictionError('Match is completed; predictions are locked', 409);
+    }
+
+    if (innNum < match.currentInnings) {
+      throw new PredictionError(
+        `Innings ${innNum} has already finished; predictions are locked`,
         409
       );
     }
-    throw err;
-  }
+
+    // Lock atomically inside match lock as soon as the first ball of that over has been bowled
+    const overStarted = await Ball.exists({
+      matchId,
+      cycle: match.cycle,
+      innings: innNum,
+      over: overNum,
+    });
+
+    if (overStarted) {
+      throw new PredictionError(
+        `Over ${overNum} (innings ${innNum}) has already started; predictions are locked`,
+        409
+      );
+    }
+
+    try {
+      const prediction = await Prediction.create({
+        matchId,
+        cycle: match.cycle,
+        userId: user.id,
+        userName: user.name,
+        innings: innNum,
+        over: overNum,
+        bucket,
+      });
+      return prediction.toObject();
+    } catch (err) {
+      if (err.code === 11000) {
+        throw new PredictionError(
+          `You already placed a prediction for innings ${innNum}, over ${overNum}`,
+          409
+        );
+      }
+      throw err;
+    }
+  });
 }
 
 export async function scoreOverPredictions({ matchId, cycle, innings, over }) {
@@ -181,14 +184,23 @@ export async function getMatchLeaderboard(matchId) {
     { $limit: 50 },
   ]);
 
-  return rows.map((row, idx) => ({
-    rank: idx + 1,
-    userId: row._id.toString(),
-    name: row.name,
-    points: row.points,
-    exactHits: row.exactHits,
-    closeHits: row.closeHits,
-    scoredCount: row.scoredCount,
-    predictionsCount: row.predictionsCount,
-  }));
+  return rows.map((row, idx) => {
+    const badges = [];
+    if (row.exactHits >= 1) badges.push('Prediction Master');
+    if (row.exactHits + row.closeHits >= 2) badges.push('Cricket Analyst');
+    if (row.points >= 13) badges.push('Boundary Expert');
+    if (badges.length === 0 && row.predictionsCount >= 1) badges.push('Match Predictor');
+
+    return {
+      rank: idx + 1,
+      userId: row._id.toString(),
+      name: row.name,
+      points: row.points,
+      exactHits: row.exactHits,
+      closeHits: row.closeHits,
+      scoredCount: row.scoredCount,
+      predictionsCount: row.predictionsCount,
+      badges,
+    };
+  });
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, BellOff, LogIn, LogOut, Radio, User, WifiOff } from 'lucide-react';
+import { Bell, BellOff, LogIn, LogOut, Radio, Shield, User, WifiOff } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home' },
@@ -9,6 +9,35 @@ const NAV_ITEMS = [
   { id: 'ai', label: 'MatchMind AI' },
   { id: 'leaderboard', label: 'Leaderboard' },
 ];
+
+function CricketBallLogo() {
+  return (
+    <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="kb-ball" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ef4444" />
+          <stop offset="100%" stopColor="#b91c1c" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill="#16a34a" />
+      <circle cx="32" cy="32" r="20" fill="url(#kb-ball)" stroke="#dcfce7" strokeWidth="2.5" />
+      <path
+        d="M20 18 C28 28, 28 36, 20 46"
+        stroke="#ffffff"
+        strokeWidth="2.2"
+        strokeDasharray="3.5 3"
+        fill="none"
+      />
+      <path
+        d="M44 18 C36 28, 36 36, 44 46"
+        stroke="#ffffff"
+        strokeWidth="2.2"
+        strokeDasharray="3.5 3"
+        fill="none"
+      />
+    </svg>
+  );
+}
 
 export function Navbar({
   route,
@@ -49,9 +78,7 @@ export function Navbar({
           onClick={() => onNavigate('home')}
           aria-label="Krikbuzz Live Home"
         >
-          <div className="brand-mark" aria-hidden="true">
-            KB
-          </div>
+          <CricketBallLogo />
           <div>
             <div className="brand-title">KRIKBUZZ LIVE</div>
             <div className="brand-sub">The Green Pavilion</div>
@@ -69,6 +96,24 @@ export function Navbar({
               {item.label}
             </button>
           ))}
+
+          {/* Admin Dashboard item visible ONLY to admin users */}
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              className={`nav-link ${route === 'admin' ? 'active' : ''}`}
+              onClick={() => onNavigate('admin')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                border: '1px solid rgba(167, 243, 208, 0.45)',
+              }}
+            >
+              <Shield size={13} aria-hidden="true" />
+              Admin Dashboard
+            </button>
+          )}
         </nav>
 
         <div className="nav-actions">
@@ -110,8 +155,8 @@ export function Navbar({
               <button
                 type="button"
                 className="btn btn-nav-ghost"
-                onClick={() => onNavigate('profile')}
-                aria-label="Open profile"
+                onClick={() => onNavigate(user.role === 'admin' ? 'admin' : 'profile')}
+                aria-label="Open profile or admin dashboard"
               >
                 <User size={14} aria-hidden="true" />
                 <span>{user.name}</span>
@@ -135,7 +180,6 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Persistent compact live score ticker for mobile */}
       {scorecard && (
         <div className="mobile-live-strip" aria-live="polite">
           <span>

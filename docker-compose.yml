@@ -31,7 +31,6 @@ services:
       MONGO_URI: mongodb://mongo:27017/krikbuzz
       REDIS_URL: redis://redis:6379
       JWT_SECRET: krikbuzz-docker-secret
-      SIMULATOR_INTERVAL_MS: 999999999
     ports:
       - "4002:4002"
     depends_on:

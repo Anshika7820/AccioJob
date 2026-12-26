@@ -92,17 +92,47 @@ async function callLLM({ systemPrompt, userPrompt, maxTokens = 180, temperature 
   }
 }
 
+const aiStats = {
+  commentaryGeneratedCount: 0,
+  moderatedAllowedCount: 0,
+  moderatedBlockedCount: 0,
+  askQueriesCount: 0,
+  inningsSummariesCount: 0,
+  llmFallbackCount: 0,
+};
+
+export function getAiServiceStatus() {
+  const cfg = getActiveLLMConfig();
+  return {
+    provider: cfg ? cfg.provider : 'deterministic-fallback',
+    model: cfg ? cfg.model : 'built-in-grounded-engine',
+    llmConfigured: Boolean(cfg),
+    mode: cfg ? 'live-llm-with-grounded-fallback' : 'grounded-deterministic',
+    ...aiStats,
+  };
+}
+
+async function callLLMWithRetry(params, attempts = 2) {
+  for (let i = 0; i < attempts; i++) {
+    const out = await callLLM(params);
+    if (out) return out;
+  }
+  return null;
+}
+
 /**
  * M5: Chat moderation. Blocks hate speech, profanity, slurs, harassment, or threats (HTTP 422).
  */
 export async function moderateChatText(text) {
   const cleaned = (text || '').trim();
   if (!cleaned) {
+    aiStats.moderatedBlockedCount += 1;
     return { allowed: false, reason: 'Message cannot be empty' };
   }
 
   for (const pattern of ABUSIVE_PATTERNS) {
     if (pattern.test(cleaned)) {
+      aiStats.moderatedBlockedCount += 1;
       return {
         allowed: false,
         reason: 'Message blocked by AI moderation: abusive or disrespectful language is not allowed.',
@@ -112,13 +142,14 @@ export async function moderateChatText(text) {
 
   // Excessive shouting / spam link check
   if (/(https?:\/\/|bit\.ly|tinyurl\.com)/i.test(cleaned)) {
+    aiStats.moderatedBlockedCount += 1;
     return {
       allowed: false,
       reason: 'Message blocked by moderation: external promotional links are not allowed.',
     };
   }
 
-  const llmResp = await callLLM({
+  const llmResp = await callLLMWithRetry({
     systemPrompt:
       'You are a strict live-sports chat moderator. Reply ONLY with valid JSON: {"allowed": true|false, "reason": "..."}. Block harassment, slurs, hate speech, threats, sexual abuse, or severe toxicity. Allow normal cricket banter and cheering.',
     userPrompt: `Message: ${JSON.stringify(cleaned)}`,
@@ -132,6 +163,7 @@ export async function moderateChatText(text) {
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         if (parsed.allowed === false) {
+          aiStats.moderatedBlockedCount += 1;
           return {
             allowed: false,
             reason: parsed.reason || 'Message blocked by AI moderation.',
@@ -143,6 +175,7 @@ export async function moderateChatText(text) {
     }
   }
 
+  aiStats.moderatedAllowedCount += 1;
   return { allowed: true, reason: null };
 }
 
@@ -190,7 +223,7 @@ export async function generateBallCommentary(ball, teamScoreStr = '') {
     teamScore: teamScoreStr,
   };
 
-  const llmResp = await callLLM({
+  const llmResp = await callLLMWithRetry({
     systemPrompt:
       'You are a live cricket commentator. Write EXACTLY ONE crisp line (under 24 words) of commentary using ONLY the JSON ball fields provided. Do NOT invent career stats, speeds, shot locations, or historical records not in the JSON.',
     userPrompt: `Ball data: ${JSON.stringify(ballFact)}`,
@@ -198,9 +231,16 @@ export async function generateBallCommentary(ball, teamScoreStr = '') {
     temperature: 0.4,
   });
 
-  if (!llmResp) return fallback;
+  aiStats.commentaryGeneratedCount += 1;
+  if (!llmResp) {
+    aiStats.llmFallbackCount += 1;
+    return fallback;
+  }
   const singleLine = llmResp.replace(/\s+/g, ' ').trim();
-  if (!singleLine || singleLine.length > 220) return fallback;
+  if (!singleLine || singleLine.length > 220) {
+    aiStats.llmFallbackCount += 1;
+    return fallback;
+  }
   return singleLine;
 }
 
@@ -427,6 +467,7 @@ function answerFromFactSheetDeterministically(question, factSheet) {
  * M6b: Grounded "Ask the match" Q&A.
  */
 export async function askMatch({ question, factSheet }) {
+  aiStats.askQueriesCount += 1;
   const deterministic = answerFromFactSheetDeterministically(question, factSheet);
   if (deterministic && deterministic.refused) {
     return deterministic;

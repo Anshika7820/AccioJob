@@ -12,13 +12,17 @@ export function createMatchesRouter({ matchEngine, simulator }) {
       const matches = await Match.find().sort({ createdAt: 1 }).lean();
       const enriched = await Promise.all(
         matches.map(async (m) => {
-          const cycleBalls = await Ball.find({
-            matchId: m.matchId,
-            cycle: m.cycle || 1,
-          })
-            .sort({ seq: 1 })
-            .lean();
-          const scorecard = computeScorecard(m, cycleBalls);
+          // Use persisted scorecard snapshot on Match to avoid fetching all balls on listing
+          let scorecard = m.scorecard && m.scorecard.matchId ? m.scorecard : null;
+          if (!scorecard && !m.isDemoFixture) {
+            const cycleBalls = await Ball.find({
+              matchId: m.matchId,
+              cycle: m.cycle || 1,
+            })
+              .sort({ seq: 1 })
+              .lean();
+            scorecard = computeScorecard(m, cycleBalls);
+          }
           return {
             matchId: m.matchId,
             id: m.matchId,
@@ -36,7 +40,7 @@ export function createMatchesRouter({ matchEngine, simulator }) {
             inningsSummaries: (m.inningsSummaries || []).filter(
               (s) => s.cycle === (m.cycle || 1)
             ),
-            scorecard,
+            scorecard: scorecard || {},
           };
         })
       );

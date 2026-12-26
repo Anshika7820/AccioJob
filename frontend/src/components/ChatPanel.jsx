@@ -1,6 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, ShieldAlert } from 'lucide-react';
 
+function getInitials(name = 'Fan') {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+}
+
+function formatTime(ts) {
+  if (!ts) return '';
+  try {
+    return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
 export function ChatPanel({ messages, user, onSendChat, onOpenAuth, isOffline }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -50,12 +68,22 @@ export function ChatPanel({ messages, user, onSendChat, onOpenAuth, isOffline })
           <div className="empty-state">Cheer on your team — Fan Arena is live!</div>
         ) : (
           messages.map((m) => (
-            <div className="chat-bubble" key={m.id || m._id || `${m.userName}-${m.createdAt}`}>
-              <span className="chat-author">
-                {m.userName}
-                {m.userRole === 'admin' ? ' ★' : ''}
-              </span>
-              <span>{m.text}</span>
+            <div className="chat-bubble chat-row" key={m.id || m._id || `${m.userName}-${m.createdAt}`}>
+              <div className="chat-avatar" aria-hidden="true">
+                {getInitials(m.userName)}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'baseline' }}>
+                  <span className="chat-author">
+                    {m.userName}
+                    {m.userRole === 'admin' ? ' ★' : ''}
+                  </span>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--muted)' }}>
+                    {formatTime(m.createdAt)}
+                  </span>
+                </div>
+                <div style={{ marginTop: 2 }}>{m.text}</div>
+              </div>
             </div>
           ))
         )}

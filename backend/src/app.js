@@ -10,10 +10,11 @@ import { createMatchesRouter } from './routes/matches.js';
 import { createPredictionsRouter } from './routes/predictions.js';
 import { createChatRouter } from './routes/chat.js';
 import { createAskRouter } from './routes/ask.js';
+import { createAdminRouter } from './routes/admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp({ matchEngine, simulator, pubsub }) {
+export function createApp({ matchEngine, simulator, pubsub, getWsHub = null }) {
   const app = express();
 
   const allowedOrigins =
@@ -33,6 +34,14 @@ export function createApp({ matchEngine, simulator, pubsub }) {
   app.use('/api/matches', createPredictionsRouter());
   app.use('/api/matches', createChatRouter({ pubsub }));
   app.use('/api/matches', createAskRouter());
+  app.use(
+    '/api/admin',
+    createAdminRouter({
+      simulator,
+      pubsub,
+      wsHub: { getConnectedCount: (m) => getWsHub?.()?.getConnectedCount?.(m) || 0 },
+    })
+  );
 
   // Serve built React frontend if present (single-port local production mode)
   const frontendDist = path.resolve(__dirname, '../../frontend/dist');

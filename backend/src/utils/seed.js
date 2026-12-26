@@ -6,29 +6,50 @@ import { computeScorecard } from '../services/scorecard.js';
 import { Ball } from '../models/Ball.js';
 
 export async function seedInitialData(matchEngine = null) {
-  // 1. Seed admin & demo fan users
-  const existingAdmin = await User.findOne({ email: env.adminEmail });
-  if (!existingAdmin) {
-    const passwordHash = await bcrypt.hash(env.adminPassword, 10);
-    await User.create({
+  const demoAccounts = [
+    {
       email: env.adminEmail,
-      passwordHash,
+      password: env.adminPassword,
       name: env.adminName,
       role: 'admin',
-    });
-    console.log(`[seed] Admin user created: ${env.adminEmail}`);
-  }
-
-  const existingFan = await User.findOne({ email: env.fanEmail });
-  if (!existingFan) {
-    const passwordHash = await bcrypt.hash(env.fanPassword, 10);
-    await User.create({
+      isDemoAccount: false,
+    },
+    {
       email: env.fanEmail,
-      passwordHash,
+      password: env.fanPassword,
       name: env.fanName,
       role: 'fan',
-    });
-    console.log(`[seed] Demo fan user created: ${env.fanEmail}`);
+      isDemoAccount: true,
+    },
+    {
+      email: env.recruiterAdminEmail,
+      password: env.recruiterAdminPassword,
+      name: env.recruiterAdminName,
+      role: 'admin',
+      isDemoAccount: true,
+    },
+    {
+      email: env.recruiterFanEmail,
+      password: env.recruiterFanPassword,
+      name: env.recruiterFanName,
+      role: 'fan',
+      isDemoAccount: true,
+    },
+  ];
+
+  for (const acct of demoAccounts) {
+    const existing = await User.findOne({ email: acct.email });
+    if (!existing) {
+      const passwordHash = await bcrypt.hash(acct.password, 10);
+      await User.create({
+        email: acct.email,
+        passwordHash,
+        name: acct.name,
+        role: acct.role,
+        isDemoAccount: acct.isDemoAccount,
+      });
+      console.log(`[seed] ${acct.role} user created: ${acct.email}`);
+    }
   }
 
   // 2. Seed always-live 'demo' match

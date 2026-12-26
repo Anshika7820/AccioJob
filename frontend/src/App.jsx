@@ -26,6 +26,7 @@ import { ChatPanel } from './components/ChatPanel.jsx';
 import { AskMatchPanel } from './components/AskMatchPanel.jsx';
 import { AdminControls } from './components/AdminControls.jsx';
 import { ProfilePage } from './components/ProfilePage.jsx';
+import { AdminDashboard } from './components/AdminDashboard.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
 
 const MATCH_ID = 'demo';
@@ -38,6 +39,7 @@ const ROUTE_PATHS = {
   ai: '/ai',
   leaderboard: '/leaderboard',
   profile: '/profile',
+  admin: '/admin',
 };
 
 function pathToRoute(pathname) {
@@ -95,6 +97,8 @@ export default function App() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
 
   const lastSeqRef = useRef(0);
+  const gapBufferRef = useRef(new Map());
+  const gapHealingRef = useRef(false);
   const notifyEnabledRef = useRef(false);
   notifyEnabledRef.current = notificationsEnabled;
   const authTokenRef = useRef(auth?.token || null);
@@ -202,7 +206,46 @@ export default function App() {
     };
   }, [loadInitialMatch]);
 
-  // WebSocket subscription with gap-free `since=<lastSeq>` replay
+  // Contiguous ball applier: never advances cursor past a sequence gap
+  const applyContiguousBall = useCallback((ballEvent) => {
+    setBalls((prev) => {
+      if (prev.some((b) => b.seq === ballEvent.seq)) return prev;
+      const nextCycle = prev.filter((b) => b.cycle === ballEvent.cycle);
+      return [...nextCycle, ballEvent].slice(-150);
+    });
+    if (ballEvent.scorecard) {
+      setScorecard(ballEvent.scorecard);
+    }
+    if (ballEvent.isWicket && notifyEnabledRef.current) {
+      void notifyWicket(ballEvent);
+    }
+  }, []);
+
+  const healSequenceGap = useCallback(async () => {
+    if (gapHealingRef.current) return;
+    gapHealingRef.current = true;
+    try {
+      const { balls: missed } = await api.getBallsSince(MATCH_ID, lastSeqRef.current);
+      for (const b of missed || []) {
+        if (b.seq <= lastSeqRef.current) continue;
+        applyContiguousBall(b);
+        lastSeqRef.current = b.seq;
+      }
+      // Drain any buffered out-of-order live balls that are now contiguous
+      while (gapBufferRef.current.has(lastSeqRef.current + 1)) {
+        const nextBall = gapBufferRef.current.get(lastSeqRef.current + 1);
+        gapBufferRef.current.delete(nextBall.seq);
+        applyContiguousBall(nextBall);
+        lastSeqRef.current = nextBall.seq;
+      }
+    } catch {
+      // Will retry on next reconnect or ball
+    } finally {
+      gapHealingRef.current = false;
+    }
+  }, [applyContiguousBall]);
+
+  // WebSocket subscription with gap-free `since=<lastSeq>` replay & contiguous check
   useEffect(() => {
     if (loading) return;
 
@@ -216,19 +259,23 @@ export default function App() {
       },
       onEvent: (event) => {
         if (event.type === 'ball') {
-          if (event.seq > lastSeqRef.current) {
-            lastSeqRef.current = event.seq;
+          if (event.seq <= lastSeqRef.current) return;
+
+          if (lastSeqRef.current > 0 && event.seq > lastSeqRef.current + 1) {
+            // Sequence gap detected: buffer future delivery and recover missing seqs first
+            gapBufferRef.current.set(event.seq, event);
+            void healSequenceGap();
+            return;
           }
-          setBalls((prev) => {
-            if (prev.some((b) => b.seq === event.seq)) return prev;
-            const nextCycle = prev.filter((b) => b.cycle === event.cycle);
-            return [...nextCycle, event].slice(-150);
-          });
-          if (event.scorecard) {
-            setScorecard(event.scorecard);
-          }
-          if (event.isWicket && notifyEnabledRef.current) {
-            void notifyWicket(event);
+
+          lastSeqRef.current = event.seq;
+          applyContiguousBall(event);
+
+          while (gapBufferRef.current.has(lastSeqRef.current + 1)) {
+            const nextBall = gapBufferRef.current.get(lastSeqRef.current + 1);
+            gapBufferRef.current.delete(nextBall.seq);
+            lastSeqRef.current = nextBall.seq;
+            applyContiguousBall(nextBall);
           }
         } else if (event.type === 'commentary') {
           setBalls((prev) =>
@@ -241,6 +288,8 @@ export default function App() {
             if (prev.some((m) => m.id === event.message.id)) return prev;
             return [...prev, event.message].slice(-60);
           });
+        } else if (event.type === 'chat_delete') {
+          setChatMessages((prev) => prev.filter((m) => m.id !== event.messageId));
         } else if (event.type === 'leaderboard') {
           setLeaderboard(event.leaderboard || []);
           if (authTokenRef.current) {
@@ -265,13 +314,14 @@ export default function App() {
           setBalls([]);
           setInningsSummaries([]);
           setMyPredictions([]);
+          gapBufferRef.current.clear();
           if (event.scorecard) setScorecard(event.scorecard);
         }
       },
     });
 
     return () => socket.close();
-  }, [loading]);
+  }, [loading, applyContiguousBall, healSequenceGap]);
 
   async function handleToggleNotifications() {
     if (typeof Notification === 'undefined') return;
@@ -288,6 +338,9 @@ export default function App() {
   function handleAuthSuccess(data) {
     saveAuth(data);
     setAuth(data);
+    if (data?.user?.role === 'admin') {
+      navigate('admin');
+    }
   }
 
   function handleLogout() {
@@ -469,11 +522,20 @@ export default function App() {
           />
         )}
 
+        {route === 'admin' && (
+          <AdminDashboard
+            user={auth?.user}
+            token={auth?.token}
+            onSimulate={handleSimulate}
+            isOffline={isOffline}
+          />
+        )}
+
         <footer className="site-footer">
           <span>
-            <strong>Krikbuzz Live</strong> — The Green Pavilion · Every ball. Every fan. Every moment.
+            <strong>Krikbuzz Live — The Green Pavilion</strong> · Every ball. Every fan. Every moment.
           </span>
-          <span>Live WebSocket Replay · Grounded AI · Over Predictions</span>
+          <span>React · Node.js &amp; Express · MongoDB · WebSockets · AI Grounding</span>
         </footer>
       </main>
 

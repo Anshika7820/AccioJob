@@ -285,6 +285,39 @@ export function computeScorecard(match, allCycleBalls) {
     innings: b.innings,
   }));
 
+  // Calculated Match Insights strictly from stored deliveries
+  const allOvers = [
+    ...innings1.overSummaries.map((o) => ({ ...o, innings: 1 })),
+    ...innings2.overSummaries.map((o) => ({ ...o, innings: 2 })),
+  ];
+  const bestOverObj =
+    allOvers.length > 0
+      ? [...allOvers].sort((a, b) => b.runs - a.runs || a.wickets - b.wickets)[0]
+      : null;
+
+  const wicketBalls = balls.filter((b) => b.isWicket);
+  const lastWicket = wicketBalls.length > 0 ? wicketBalls[wicketBalls.length - 1] : null;
+
+  const allBattersCombined = [...innings1.batters, ...innings2.batters].sort(
+    (a, b) => b.runs - a.runs || a.balls - b.balls
+  );
+  const topBatter = allBattersCombined[0] || null;
+
+  const lastTwoOvers = active.overSummaries.slice(-2);
+  const recentBallsCount = lastTwoOvers.reduce((s, o) => s + o.legalBalls, 0);
+  const recentRunsCount = lastTwoOvers.reduce((s, o) => s + o.runs, 0);
+  const recentRpo = recentBallsCount > 0 ? computeRunRate(recentRunsCount, recentBallsCount) : 0;
+  const scoringTrend =
+    balls.length === 0
+      ? 'Awaiting first delivery'
+      : recentRpo > active.runRate + 1
+      ? `Accelerating (${recentRpo} RPO in last ${lastTwoOvers.length} ov)`
+      : recentRpo < Math.max(0, active.runRate - 1)
+      ? `Tight spell (${recentRpo} RPO in last ${lastTwoOvers.length} ov)`
+      : `Steady (${recentRpo} RPO recently)`;
+
+  const momentum = computeMomentum(balls);
+
   return {
     matchId: match.matchId,
     title: match.title,
@@ -301,7 +334,36 @@ export function computeScorecard(match, allCycleBalls) {
     boundaries: active.fours + active.sixes,
     fours: active.fours,
     sixes: active.sixes,
-    momentum: computeMomentum(balls),
+    momentum,
+    insights: {
+      scoringTrend,
+      bestOver: bestOverObj
+        ? {
+            innings: bestOverObj.innings,
+            over: bestOverObj.over,
+            runs: bestOverObj.runs,
+            wickets: bestOverObj.wickets,
+          }
+        : null,
+      recentWicket: lastWicket
+        ? {
+            player: lastWicket.dismissedPlayer || lastWicket.batsman,
+            wicketType: lastWicket.wicketType,
+            bowler: lastWicket.bowler,
+            displayOver: lastWicket.displayOver,
+          }
+        : null,
+      topBatter: topBatter
+        ? {
+            name: topBatter.name,
+            runs: topBatter.runs,
+            balls: topBatter.balls,
+            fours: topBatter.fours,
+            sixes: topBatter.sixes,
+          }
+        : null,
+      inningsSummaryLine: `${active.teamCode} ${active.runs}/${active.wickets} in ${active.overs} overs (CRR ${active.runRate})`,
+    },
     target,
     requiredRuns,
     requiredRunRate,
