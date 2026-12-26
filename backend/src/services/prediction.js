@@ -144,9 +144,35 @@ export async function scoreOverPredictions({ matchId, cycle, innings, over }) {
   return Prediction.find({ matchId, cycle, innings, over }).lean();
 }
 
+export function computeFanBadges({ points, exactHits, closeHits, bestStreak, predictionsCount }) {
+  const badgeSet = new Set();
+  if (exactHits >= 1) badgeSet.add('Prediction Master');
+  if (bestStreak >= 2) badgeSet.add('Prediction Streak Champion');
+  if (exactHits + closeHits >= 2) badgeSet.add('Match Analyst');
+  if (points >= 13) badgeSet.add('Boundary Expert');
+  if (badgeSet.size === 0 && predictionsCount >= 1) badgeSet.add('Match Predictor');
+  return Array.from(badgeSet);
+}
+
+export function computePredictionStreaks(orderedPredictions) {
+  let currentStreak = 0;
+  let bestStreak = 0;
+  for (const p of orderedPredictions) {
+    if (p.status !== 'scored') continue;
+    if (p.pointsAwarded > 0) {
+      currentStreak += 1;
+      if (currentStreak > bestStreak) bestStreak = currentStreak;
+    } else {
+      currentStreak = 0;
+    }
+  }
+  return { currentStreak, bestStreak };
+}
+
 export async function getMatchLeaderboard(matchId) {
   const rows = await Prediction.aggregate([
     { $match: { matchId } },
+    { $sort: { createdAt: 1 } },
     {
       $group: {
         _id: '$userId',
@@ -178,6 +204,12 @@ export async function getMatchLeaderboard(matchId) {
           $sum: { $cond: [{ $eq: ['$status', 'scored'] }, 1, 0] },
         },
         predictionsCount: { $sum: 1 },
+        history: {
+          $push: {
+            status: '$status',
+            pointsAwarded: '$pointsAwarded',
+          },
+        },
       },
     },
     { $sort: { points: -1, exactHits: -1, closeHits: -1, name: 1 } },
@@ -185,11 +217,14 @@ export async function getMatchLeaderboard(matchId) {
   ]);
 
   return rows.map((row, idx) => {
-    const badges = [];
-    if (row.exactHits >= 1) badges.push('Prediction Master');
-    if (row.exactHits + row.closeHits >= 2) badges.push('Cricket Analyst');
-    if (row.points >= 13) badges.push('Boundary Expert');
-    if (badges.length === 0 && row.predictionsCount >= 1) badges.push('Match Predictor');
+    const { currentStreak, bestStreak } = computePredictionStreaks(row.history || []);
+    const badges = computeFanBadges({
+      points: row.points,
+      exactHits: row.exactHits,
+      closeHits: row.closeHits,
+      bestStreak,
+      predictionsCount: row.predictionsCount,
+    });
 
     return {
       rank: idx + 1,
@@ -200,6 +235,8 @@ export async function getMatchLeaderboard(matchId) {
       closeHits: row.closeHits,
       scoredCount: row.scoredCount,
       predictionsCount: row.predictionsCount,
+      currentStreak,
+      bestStreak,
       badges,
     };
   });

@@ -207,11 +207,11 @@ Response (`200 OK`):
 
 - **Methodology**: `contract.test.js` boots the full Express + `ws` server against MongoDB, connects **50 concurrent WebSocket clients** to `/ws?matchId=demo`, triggers a delivery via `POST /api/matches/demo/simulate`, and asserts the worst-case delivery latency across all 50 sockets is `< 1000ms`. A second multi-instance suite (`pubsub.test.js`) boots two HTTP/WS servers on separate ports synced via Pub/Sub.
 - **Actual Local Execution (`npm test`, run Dec 26, 2026)**:
-  - **18 / 18 tests passed** (`0` failed, `0` skipped, duration `40.33s`):
+  - **20 / 20 tests passed** (`0` failed, `0` skipped, duration `42.48s`):
     - Integration (`contract.test.js`, `pubsub.test.js`): 9 / 9 passed (Health, Auth & roles, Predictions locking & leaderboard, Chat `422` & `429`, MatchMind grounding & refusal, 50-client `< 1s` WS fan-out + reconnect replay, G2 3-highlight innings summary, WS invalid-`since` `1008` + concurrent 7-request chat burst `5` ok / `2` `429` + Recruiter Demo Admin restrictions, G1 2-instance Pub/Sub).
-    - Unit (`scorecard.test.js`, `prediction.test.js`, `ai.test.js`): 9 / 9 passed (including Match Momentum rolling weights, boundary & previous-over MatchMind Q&A).
+    - Unit (`scorecard.test.js`, `prediction.test.js`, `ai.test.js`, `security.test.js`): 11 / 11 passed (including Match Momentum rolling weights, prediction streaks & deduplicated badges, boundary & previous-over MatchMind Q&A, and production `JWT_SECRET`/`ADMIN_PASSWORD` startup guards).
 - **Frontend Production Build (`npm run build`, run Dec 26, 2026)**:
-  - Vite built `frontend/dist` cleanly (`index.html` 0.82 kB, CSS 13.98 kB, JS 226.70 kB).
+  - Vite built `frontend/dist` cleanly (`index.html` 0.82 kB, CSS 14.96 kB, JS 230.75 kB).
 
 ---
 

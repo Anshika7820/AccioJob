@@ -4,7 +4,7 @@ import { Mic, MicOff, Sparkles, Volume2, VolumeX } from 'lucide-react';
 const QUICK_QUESTIONS = [
   'Who is the top scorer?',
   'What is the current run rate?',
-  'Total boundaries?',
+  'How many sixes have been hit?',
   'Last over performance?',
   'How many wickets have fallen?',
 ];

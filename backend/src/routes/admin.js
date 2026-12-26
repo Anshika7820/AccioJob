@@ -87,6 +87,32 @@ export function createAdminRouter({ simulator, wsHub, pubsub }) {
           text: m.text,
           createdAt: m.createdAt,
         })),
+        activityFeed: [
+          ...recentBalls.slice(0, 8).map((b) => ({
+            id: `ball-${b.seq}`,
+            kind: 'ball',
+            timestamp: b.timestamp,
+            summary: `Seq #${b.seq} (${b.displayOver}): ${b.bowler} to ${b.batsman} — ${
+              b.isWicket ? `WICKET (${b.wicketType})` : `${b.totalRuns} run(s)`
+            }`,
+          })),
+          ...predictions.slice(0, 6).map((p) => ({
+            id: `pred-${p._id}`,
+            kind: 'prediction',
+            timestamp: p.createdAt,
+            summary: `${p.userName} predicted ${p.bucket} for Inn ${p.innings}, Over ${p.over}${
+              p.status === 'scored' ? ` (+${p.pointsAwarded} pts)` : ''
+            }`,
+          })),
+          ...recentChat.slice(0, 6).map((c) => ({
+            id: `chat-${c._id}`,
+            kind: 'chat',
+            timestamp: c.createdAt,
+            summary: `${c.userName}: "${c.text.slice(0, 80)}"`,
+          })),
+        ]
+          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+          .slice(0, 15),
         aiStatus: getAiServiceStatus(),
       });
     } catch (err) {

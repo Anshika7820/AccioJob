@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, BellOff, LogIn, LogOut, Radio, Shield, User, WifiOff } from 'lucide-react';
+import { Bell, BellOff, LogIn, LogOut, Moon, Radio, Shield, Sun, User, WifiOff } from 'lucide-react';
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home' },
@@ -43,6 +43,9 @@ export function Navbar({
   route,
   onNavigate,
   wsStatus,
+  liveLatencyMs,
+  theme,
+  onToggleTheme,
   isOffline,
   notificationsEnabled,
   onToggleNotifications,
@@ -121,7 +124,11 @@ export function Navbar({
             className={`status-pill ${statusClass}`}
             role="status"
             aria-live="polite"
-            title="Live WebSocket status"
+            title={
+              typeof liveLatencyMs === 'number'
+                ? `Last live ball delivery latency: ${liveLatencyMs} ms`
+                : 'Live WebSocket status'
+            }
           >
             {isOffline ? (
               <WifiOff size={12} aria-hidden="true" />
@@ -129,8 +136,27 @@ export function Navbar({
               <span className="pulse-dot" aria-hidden="true" />
             )}
             <Radio size={12} aria-hidden="true" />
-            <span>{statusLabel}</span>
+            <span>
+              {statusLabel}
+              {wsStatus === 'live' && typeof liveLatencyMs === 'number'
+                ? ` · ${liveLatencyMs}ms`
+                : ''}
+            </span>
           </span>
+
+          <button
+            type="button"
+            className="btn btn-nav-ghost btn-icon"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          >
+            {theme === 'dark' ? (
+              <Sun size={15} color="#fde68a" aria-hidden="true" />
+            ) : (
+              <Moon size={15} aria-hidden="true" />
+            )}
+          </button>
 
           <button
             type="button"

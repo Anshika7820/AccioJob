@@ -91,10 +91,31 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [wsStatus, setWsStatus] = useState('connecting');
+  const [liveLatencyMs, setLiveLatencyMs] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('krikbuzz_theme') || 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('krikbuzz_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const lastSeqRef = useRef(0);
   const gapBufferRef = useRef(new Map());
@@ -259,6 +280,12 @@ export default function App() {
       },
       onEvent: (event) => {
         if (event.type === 'ball') {
+          if (event.scorecard && event.timestamp) {
+            const deltaMs = Date.now() - new Date(event.timestamp).getTime();
+            if (Number.isFinite(deltaMs) && deltaMs >= 0 && deltaMs < 15000) {
+              setLiveLatencyMs(deltaMs);
+            }
+          }
           if (event.seq <= lastSeqRef.current) return;
 
           if (lastSeqRef.current > 0 && event.seq > lastSeqRef.current + 1) {
@@ -376,6 +403,9 @@ export default function App() {
         route={route}
         onNavigate={navigate}
         wsStatus={wsStatus}
+        liveLatencyMs={liveLatencyMs}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         isOffline={isOffline}
         notificationsEnabled={notificationsEnabled}
         onToggleNotifications={handleToggleNotifications}
@@ -528,6 +558,7 @@ export default function App() {
             token={auth?.token}
             onSimulate={handleSimulate}
             isOffline={isOffline}
+            liveLatencyMs={liveLatencyMs}
           />
         )}
 

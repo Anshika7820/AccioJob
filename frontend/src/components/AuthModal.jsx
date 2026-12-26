@@ -133,10 +133,12 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, api }) {
             }}
           >
             <div>
-              <strong>Recruiter Fan Demo:</strong> fan-demo@krikbuzz.live / RecruiterFan@2026
+              <strong>Recruiter Fan Demo:</strong> fan-demo@krikbuzz.live{' '}
+              {import.meta.env.DEV ? '/ RecruiterFan@2026' : '(use provided demo password)'}
             </div>
             <div>
-              <strong>Recruiter Admin Demo:</strong> admin-demo@krikbuzz.live / RecruiterAdmin@2026
+              <strong>Recruiter Admin Demo:</strong> admin-demo@krikbuzz.live{' '}
+              {import.meta.env.DEV ? '/ RecruiterAdmin@2026' : '(use provided demo password)'}
             </div>
           </div>
         )}

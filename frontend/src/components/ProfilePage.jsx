@@ -36,10 +36,12 @@ export function ProfilePage({
           }}
         >
           <div>
-            <strong>Recruiter Fan Demo:</strong> fan-demo@krikbuzz.live / RecruiterFan@2026
+            <strong>Recruiter Fan Demo:</strong> fan-demo@krikbuzz.live{' '}
+            {import.meta.env.DEV ? '/ RecruiterFan@2026' : '(use provided demo password)'}
           </div>
           <div>
-            <strong>Recruiter Admin Demo:</strong> admin-demo@krikbuzz.live / RecruiterAdmin@2026
+            <strong>Recruiter Admin Demo:</strong> admin-demo@krikbuzz.live{' '}
+            {import.meta.env.DEV ? '/ RecruiterAdmin@2026' : '(use provided demo password)'}
           </div>
         </div>
         <button type="button" className="btn btn-primary" onClick={onOpenAuth}>
@@ -74,7 +76,7 @@ export function ProfilePage({
           {user.email}
         </div>
 
-        <div className="stat-pills-grid" style={{ maxWidth: 420, marginBottom: 14 }}>
+        <div className="stat-pills-grid" style={{ maxWidth: 480, marginBottom: 14 }}>
           <div className="stat-pill">
             <div className="stat-pill-label">Rank</div>
             <div className="stat-pill-value">{myRow ? `#${myRow.rank}` : '—'}</div>
@@ -84,10 +86,20 @@ export function ProfilePage({
             <div className="stat-pill-value">{myRow?.points ?? 0}</div>
           </div>
           <div className="stat-pill">
-            <div className="stat-pill-label">Picks</div>
-            <div className="stat-pill-value">{myPredictions.length}</div>
+            <div className="stat-pill-label">Best Streak</div>
+            <div className="stat-pill-value">{myRow?.bestStreak ?? 0}</div>
           </div>
         </div>
+
+        {myRow?.badges?.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+            {myRow.badges.map((b) => (
+              <span key={b} className="badge-pill">
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
 
         <button type="button" className="btn btn-danger" onClick={onLogout}>
           <LogOut size={15} aria-hidden="true" />

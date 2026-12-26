@@ -12,6 +12,12 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: RECRUITER_ADMIN_PASSWORD
+        sync: false
+      - key: RECRUITER_FAN_PASSWORD
+        sync: false
       - key: MONGO_URI
         sync: false
       - key: CORS_ORIGIN

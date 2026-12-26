@@ -1,14 +1,25 @@
 import React from 'react';
 import { Award, Medal } from 'lucide-react';
 
-function getPodiumColor(rank) {
-  if (rank === 1) return { bg: '#fef3c7', color: '#b45309', label: '1st' };
-  if (rank === 2) return { bg: '#f1f5f9', color: '#475569', label: '2nd' };
-  if (rank === 3) return { bg: '#ffedd5', color: '#c2410c', label: '3rd' };
+function getPodiumStyle(rank) {
+  if (rank === 1) {
+    return { bg: 'linear-gradient(180deg, #fef3c7, #fde68a)', color: '#92400e', label: '1st · Gold' };
+  }
+  if (rank === 2) {
+    return { bg: 'linear-gradient(180deg, #f8fafc, #e2e8f0)', color: '#334155', label: '2nd · Silver' };
+  }
+  if (rank === 3) {
+    return { bg: 'linear-gradient(180deg, #ffedd5, #fed7aa)', color: '#9a3412', label: '3rd · Bronze' };
+  }
   return null;
 }
 
 export function LeaderboardPanel({ leaderboard, currentUserId }) {
+  // Visual podium order: 2nd | 1st | 3rd when 3+ players exist
+  const topThree = leaderboard.slice(0, 3);
+  const podiumOrdered =
+    topThree.length === 3 ? [topThree[1], topThree[0], topThree[2]] : topThree;
+
   return (
     <section className="card" aria-label="Fan Power Rankings Leaderboard">
       <div className="card-header">
@@ -17,7 +28,7 @@ export function LeaderboardPanel({ leaderboard, currentUserId }) {
           Fan Power Rankings
         </h2>
         <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-          Top 3 highlighted · Badges
+          Top 3 Podium · Badges
         </span>
       </div>
 
@@ -27,34 +38,32 @@ export function LeaderboardPanel({ leaderboard, currentUserId }) {
         </div>
       ) : (
         <>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-              gap: 8,
-              marginBottom: 12,
-            }}
-          >
-            {leaderboard.slice(0, 3).map((top) => {
-              const podium = getPodiumColor(top.rank);
+          <div className="podium-grid" aria-label="Top three fans podium">
+            {podiumOrdered.map((top) => {
+              const podium = getPodiumStyle(top.rank);
               return (
                 <div
                   key={top.userId}
-                  style={{
-                    padding: '10px 10px',
-                    borderRadius: 12,
-                    background: podium.bg,
-                    border: '1px solid rgba(0,0,0,0.06)',
-                  }}
+                  className={`podium-card ${top.rank === 1 ? 'first' : ''}`}
+                  style={{ background: podium.bg, color: '#111827' }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, color: podium.color, fontSize: '0.76rem' }}>
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontWeight: 800,
+                      color: podium.color,
+                      fontSize: '0.72rem',
+                    }}
+                  >
                     <Medal size={14} aria-hidden="true" />
-                    <span>{podium.label} Place</span>
+                    <span>{podium.label}</span>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: '0.9rem', marginTop: 3 }}>
+                  <div style={{ fontWeight: 900, fontSize: '0.9rem', marginTop: 4 }}>
                     {top.name}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#334155', marginTop: 2 }}>
                     <strong>{top.points}</strong> pts · {top.exactHits} exact
                   </div>
                 </div>
@@ -69,7 +78,7 @@ export function LeaderboardPanel({ leaderboard, currentUserId }) {
                   <th>#</th>
                   <th>Fan &amp; Achievements</th>
                   <th>Exact</th>
-                  <th>Close</th>
+                  <th>Streak</th>
                   <th>Acc</th>
                   <th>Pts</th>
                 </tr>
@@ -103,7 +112,7 @@ export function LeaderboardPanel({ leaderboard, currentUserId }) {
                         )}
                       </td>
                       <td>{row.exactHits}</td>
-                      <td>{row.closeHits}</td>
+                      <td>{row.bestStreak ?? 0}</td>
                       <td>{accuracy}</td>
                       <td>
                         <strong style={{ color: 'var(--forest)' }}>{row.points}</strong>

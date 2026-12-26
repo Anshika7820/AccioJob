@@ -33,3 +33,17 @@ export const env = {
   openrouterApiKey: (process.env.OPENROUTER_API_KEY || '').trim(),
   openaiApiKey: (process.env.OPENAI_API_KEY || '').trim(),
 };
+
+export function assertProductionSecurity() {
+  if (env.nodeEnv !== 'production') return;
+  if (!env.jwtSecret || env.jwtSecret === 'krikbuzz-dev-secret-change-in-production') {
+    throw new Error(
+      'SECURITY ERROR: JWT_SECRET must be set to a unique secret in production.'
+    );
+  }
+  if (!env.adminPassword || env.adminPassword === 'Admin@123') {
+    throw new Error(
+      'SECURITY ERROR: ADMIN_PASSWORD must be set to a unique password in production.'
+    );
+  }
+}

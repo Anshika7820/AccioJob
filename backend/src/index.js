@@ -1,7 +1,7 @@
 import http from 'http';
 import path from 'path';
 import { pathToFileURL } from 'url';
-import { env } from './config/env.js';
+import { env, assertProductionSecurity } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { createPubSub } from './services/pubsub.js';
 import { setDistributedLockProvider } from './services/matchLock.js';
@@ -19,6 +19,7 @@ export async function startServer({
   persistentDb = true,
   pubsubEmitter = null,
 } = {}) {
+  assertProductionSecurity();
   await connectDB({ mongoUri, persistent: persistentDb });
 
   const pubsub = createPubSub({ redisUrl, emitter: pubsubEmitter });

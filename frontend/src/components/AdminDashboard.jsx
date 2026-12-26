@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.js';
 
-export function AdminDashboard({ user, token, onSimulate, isOffline }) {
+export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatencyMs }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState('');
@@ -117,9 +117,10 @@ export function AdminDashboard({ user, token, onSimulate, isOffline }) {
             </div>
           </div>
           <div className="insight-tile">
-            <div className="hud-label">WS Clients / Mode</div>
+            <div className="hud-label">WS Clients / Latency</div>
             <div className="insight-val">
-              {sim.connectedWsClients ?? 0} online · {sim.pubsubMode || 'memory'} pub/sub
+              {sim.connectedWsClients ?? 0} online · {sim.pubsubMode || 'memory'} ·{' '}
+              {typeof liveLatencyMs === 'number' ? `${liveLatencyMs}ms` : 'awaiting live ball'}
             </div>
           </div>
           <div className="insight-tile">
@@ -451,6 +452,50 @@ export function AdminDashboard({ user, token, onSimulate, isOffline }) {
           </div>
         </section>
       </div>
+
+      {/* 10. Live Activity Feed */}
+      <section className="card" aria-label="Admin Live Activity Feed">
+        <div className="card-header">
+          <h2 className="card-title">
+            <Activity size={17} color="#16a34a" aria-hidden="true" />
+            Live Activity Feed
+          </h2>
+          <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+            Real database events
+          </span>
+        </div>
+        {(overview?.activityFeed || []).length === 0 ? (
+          <div className="empty-state">No recorded activity yet.</div>
+        ) : (
+          <div style={{ display: 'grid', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+            {overview.activityFeed.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '7px 10px',
+                  borderRadius: 10,
+                  background: 'var(--soft-green)',
+                  border: '1px solid var(--mint-border)',
+                  fontSize: '0.82rem',
+                }}
+              >
+                <span>
+                  <span className="badge-pill" style={{ marginRight: 6 }}>
+                    {item.kind}
+                  </span>
+                  {item.summary}
+                </span>
+                <span style={{ fontSize: '0.72rem', color: 'var(--muted)', flexShrink: 0 }}>
+                  {item.timestamp ? new Date(item.timestamp).toLocaleTimeString() : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
