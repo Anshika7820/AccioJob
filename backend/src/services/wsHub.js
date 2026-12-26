@@ -141,9 +141,7 @@ export function createWsHub({ server, pubsub }) {
     if (sinceSeq !== null) {
       try {
         let cursorSeq = sinceSeq;
-        let lastBatch = [];
 
-        // Paginated replay loop so large reconnect gaps never overload memory
         while (true) {
           const batch = await Ball.find({
             matchId,
@@ -159,7 +157,6 @@ export function createWsHub({ server, pubsub }) {
           }
 
           if (batch.length === 0) break;
-          lastBatch = batch;
 
           for (let i = 0; i < batch.length; i++) {
             const ball = batch[i];
@@ -178,7 +175,6 @@ export function createWsHub({ server, pubsub }) {
           if (batch.length < MAX_REPLAY_BATCH) break;
         }
 
-        // Flush live messages buffered while paginated replay was running
         for (const queued of client.pendingQueue) {
           if (queued.event.type === 'ball') {
             if (queued.event.seq <= client.lastSentSeq) continue;
@@ -188,7 +184,6 @@ export function createWsHub({ server, pubsub }) {
         }
         client.pendingQueue = [];
         client.ready = true;
-        void lastBatch;
       } catch (err) {
         console.error('[wsHub] Replay failed:', err);
         client.pendingQueue = [];

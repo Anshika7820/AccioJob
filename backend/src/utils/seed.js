@@ -52,7 +52,6 @@ export async function seedInitialData(matchEngine = null) {
     }
   }
 
-  // 2. Seed always-live 'demo' match
   let demo = await Match.findOne({ matchId: 'demo' });
   if (!demo) {
     demo = await Match.create({
@@ -115,7 +114,6 @@ export async function seedInitialData(matchEngine = null) {
     console.log('[seed] Demo match seeded: demo');
   }
 
-  // 3. Seed upcoming demo fixtures (clearly labeled as demo fixtures)
   const upcomingFixtures = [
     {
       matchId: 'demo-mi-csk',

@@ -97,7 +97,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
         </div>
       )}
 
-      {/* 1. Overview */}
       <section className="card" aria-label="Admin Overview">
         <div className="card-header">
           <h2 className="card-title">
@@ -136,7 +135,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
         </div>
       </section>
 
-      {/* 2 & 3. Match Control + Live Simulator */}
       <section className="card" aria-label="Match Control and Live Simulator">
         <div className="card-header">
           <h2 className="card-title">
@@ -219,7 +217,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
       </section>
 
       <div className="dashboard-bottom-grid" style={{ marginTop: 0 }}>
-        {/* 4. Ball Management */}
         <section className="card" aria-label="Ball Management">
           <div className="card-header">
             <h2 className="card-title">
@@ -255,7 +252,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
           </div>
         </section>
 
-        {/* 5. Fan Management */}
         <section className="card" aria-label="Fan Management">
           <div className="card-header">
             <h2 className="card-title">
@@ -292,7 +288,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
       </div>
 
       <div className="dashboard-bottom-grid" style={{ marginTop: 0 }}>
-        {/* 6. Predictions */}
         <section className="card" aria-label="Predictions Monitor">
           <div className="card-header">
             <h2 className="card-title">
@@ -332,7 +327,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
           )}
         </section>
 
-        {/* 7. Leaderboard */}
         <section className="card" aria-label="Admin Leaderboard View">
           <div className="card-header">
             <h2 className="card-title">
@@ -372,7 +366,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
       </div>
 
       <div className="dashboard-bottom-grid" style={{ marginTop: 0 }}>
-        {/* 8. Chat Moderation */}
         <section className="card" aria-label="Chat Moderation">
           <div className="card-header">
             <h2 className="card-title">
@@ -420,7 +413,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
           )}
         </section>
 
-        {/* 9. AI Monitoring */}
         <section className="card" aria-label="AI Service Monitoring">
           <div className="card-header">
             <h2 className="card-title">
@@ -453,7 +445,6 @@ export function AdminDashboard({ user, token, onSimulate, isOffline, liveLatency
         </section>
       </div>
 
-      {/* 10. Live Activity Feed */}
       <section className="card" aria-label="Admin Live Activity Feed">
         <div className="card-header">
           <h2 className="card-title">

@@ -22,7 +22,7 @@ export function createApp({ matchEngine, simulator, pubsub, getWsHub = null }) {
       ? true
       : env.corsOrigin
           .split(',')
-          .map((o) => o.trim())
+          .map((o) => o.trim().replace(/\/+$/, ''))
           .filter(Boolean);
 
   app.use(cors({ origin: allowedOrigins, credentials: true }));

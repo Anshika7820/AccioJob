@@ -13,7 +13,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: ADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: RECRUITER_ADMIN_PASSWORD
         sync: false
       - key: RECRUITER_FAN_PASSWORD
