@@ -77,8 +77,8 @@ export function createWsHub({ server, pubsub }) {
         ? Math.floor(parsedSince)
         : null;
 
-    const matchExists = await Match.exists({ matchId });
-    if (!matchExists) {
+    const matchDoc = await Match.findOne({ matchId }).select('scorecard').lean();
+    if (!matchDoc) {
       sendJson(ws, JSON.stringify({ type: 'error', error: `Match "${matchId}" not found` }));
       ws.close(4004, 'Match not found');
       return;
@@ -121,8 +121,13 @@ export function createWsHub({ server, pubsub }) {
           return;
         }
 
-        for (const ball of missedBalls) {
-          const msg = formatBallMessage(ball);
+        for (let i = 0; i < missedBalls.length; i++) {
+          const ball = missedBalls[i];
+          const isLastReplayed = i === missedBalls.length - 1;
+          const msg = formatBallMessage(
+            ball,
+            isLastReplayed ? matchDoc.scorecard : null
+          );
           sendJson(ws, JSON.stringify(msg));
           if (ball.seq > client.lastSentSeq) {
             client.lastSentSeq = ball.seq;

@@ -231,15 +231,7 @@ export function computeScorecard(match, allCycleBalls) {
   );
   const highestStartedOver =
     startedOversInActive.size > 0 ? Math.max(...startedOversInActive) : 0;
-  const activeOverObj = active.overSummaries.find((o) => o.over === highestStartedOver);
-  const isHighestOverComplete =
-    activeOverObj && activeOverObj.legalBalls >= 6;
-  const nextPredictableOver =
-    highestStartedOver === 0
-      ? 1
-      : isHighestOverComplete
-      ? highestStartedOver + 1
-      : highestStartedOver + 1;
+  const nextPredictableOver = highestStartedOver + 1;
 
   const recentBalls = balls.slice(-12).map((b) => ({
     seq: b.seq,

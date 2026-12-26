@@ -76,6 +76,8 @@ export default function App() {
   const lastSeqRef = useRef(0);
   const notifyEnabledRef = useRef(false);
   notifyEnabledRef.current = notificationsEnabled;
+  const authTokenRef = useRef(auth?.token || null);
+  authTokenRef.current = auth?.token || null;
 
   // Persist match cache for offline PWA scorecard
   useEffect(() => {
@@ -203,9 +205,9 @@ export default function App() {
           });
         } else if (event.type === 'leaderboard') {
           setLeaderboard(event.leaderboard || []);
-          if (auth?.token) {
+          if (authTokenRef.current) {
             api
-              .getMyPredictions(MATCH_ID, auth.token)
+              .getMyPredictions(MATCH_ID, authTokenRef.current)
               .then((res) => setMyPredictions(res.predictions || []))
               .catch(() => {});
           }
@@ -231,7 +233,7 @@ export default function App() {
     });
 
     return () => socket.close();
-  }, [loading, auth?.token]);
+  }, [loading]);
 
   async function handleToggleNotifications() {
     if (typeof Notification === 'undefined') return;
